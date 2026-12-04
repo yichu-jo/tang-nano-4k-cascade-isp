@@ -1,0 +1,47 @@
+== uart_log_20261027_200126.csv  行数 8913 ==
+fps=0 的行 21 个
+   行8771   t=  183.953 mode=0 freeze=0 split=0 fps=0
+   行8772   t=  183.970 mode=0 freeze=0 split=0 fps=0
+   行8773   t=  183.987 mode=0 freeze=0 split=0 fps=0
+   行8774   t=  184.003 mode=0 freeze=0 split=0 fps=0
+   行8775   t=  184.020 mode=0 freeze=0 split=0 fps=0
+   行8776   t=  184.036 mode=0 freeze=0 split=0 fps=0
+   行8777   t=  184.053 mode=0 freeze=0 split=0 fps=0
+   行8778   t=  184.069 mode=0 freeze=0 split=0 fps=0
+最大空档 15.87s 起于行 1610，展开其附近：
+   行1607   t=   33.099 mode=0 freeze=0 split=0 fps=60  -> 下一行间隔   16.0 ms
+   行1608   t=   33.115 mode=0 freeze=0 split=0 fps=60  -> 下一行间隔  763.0 ms
+   行1609   t=   33.878 mode=0 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+   行1610   t=   33.895 mode=0 freeze=0 split=0 fps=60  -> 下一行间隔 15870.0 ms
+   行1611   t=   49.765 mode=0 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+   行1612   t=   49.782 mode=0 freeze=0 split=0 fps=60  -> 下一行间隔   16.0 ms
+   行1613   t=   49.798 mode=0 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+   行1614   t=   49.815 mode=0 freeze=0 split=0 fps=60  -> 下一行间隔  381.0 ms
+   行1615   t=   50.196 mode=0 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+
+== uart_log_20261026_222825.csv  行数 2073 ==
+fps=0 的行 0 个
+最大空档 7.05s 起于行 1909，展开其附近：
+   行1906   t=   62.134 mode=8 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+   行1907   t=   62.151 mode=8 freeze=0 split=0 fps=60  -> 下一行间隔   16.0 ms
+   行1908   t=   62.167 mode=8 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+   行1909   t=   62.184 mode=8 freeze=0 split=0 fps=60  -> 下一行间隔 7048.0 ms
+   行1910   t=   69.232 mode=8 freeze=0 split=0 fps=60  -> 下一行间隔   16.0 ms
+   行1911   t=   69.248 mode=8 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+   行1912   t=   69.265 mode=8 freeze=0 split=0 fps=60  -> 下一行间隔   16.0 ms
+   行1913   t=   69.281 mode=8 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+   行1914   t=   69.298 mode=8 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+
+== uart_log_20261027_201259.csv  行数 3926 ==
+fps=0 的行 0 个
+最大空档 23.85s 起于行 3883，展开其附近：
+   行3880   t=   66.163 mode=1 freeze=0 split=0 fps=61  -> 下一行间隔   16.0 ms
+   行3881   t=   66.179 mode=1 freeze=0 split=0 fps=61  -> 下一行间隔  100.0 ms
+   行3882   t=   66.279 mode=1 freeze=0 split=0 fps=61  -> 下一行间隔   33.0 ms
+   行3883   t=   66.312 mode=1 freeze=0 split=0 fps=61  -> 下一行间隔 23847.0 ms
+   行3884   t=   90.159 mode=1 freeze=0 split=0 fps=60  -> 下一行间隔   16.0 ms
+   行3885   t=   90.175 mode=1 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+   行3886   t=   90.192 mode=1 freeze=0 split=0 fps=60  -> 下一行间隔   16.0 ms
+   行3887   t=   90.208 mode=1 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+   行3888   t=   90.225 mode=1 freeze=0 split=0 fps=60  -> 下一行间隔   17.0 ms
+

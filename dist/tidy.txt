@@ -1,0 +1,11 @@
+归并 -> archive_desktop/旧作品名版_改名前__嵌赛技术文档-基于国产SoC FPGA的实时图像预处理与自诊断系统.pdf
+归并 -> archive_desktop/早期版_1.03MB__技术文档_v1.pdf
+删空目录 report/archive_versions/
+删临时解包树 dist/_x（161 个文件，脚本下次会重生成）
+删临时解包树 dist/_y（161 个文件，脚本下次会重生成）
+
+=== archive_desktop/ 现状 ===
+       1261015 B  嵌赛代码-基于国产SoC FPGA的实时图像预处理与自诊断系统.rar
+       2398917 B  嵌赛技术文档-基于国产SoC FPGA的实时图像预处理与自诊断系统.pdf
+       2372023 B  旧作品名版_改名前__嵌赛技术文档-基于国产SoC FPGA的实时图像预处理与自诊断系统.pdf
+       1028451 B  早期版_1.03MB__技术文档_v1.pdf

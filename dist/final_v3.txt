@@ -1,0 +1,31 @@
+MediaBox count=25 distinct sizes=[(595.3, 841.9)]
+docx body w:t chars=26550   header/footer chars='3'
+
+docx(no-ws)=24196  pdf(no-ws)=24237  net=41
+CJK+chars present in docx but MISSING from pdf: 0  ''
+chars in pdf but not in docx body (=headers/page numbers): 41  '11111111111114446655500883339922222222277'
+PDF contains '963 处'                False
+PDF contains '不是设计丢帧'               True
+PDF contains '标志格'                  True
+PDF contains '106 kbps'             False
+PDF contains 'build 68'             False
+
+FontDescriptor=5  embedded(FontFile*)=5  NOT embedded=[]
+Type0 fonts=5
+  font obj 11   none  JYVKAE+DengXian Type0
+  font obj 13   none  JYVKAE+DengXian 
+  font obj 14   EMBED ? 
+  font obj 16   none  ZXRCOU+DengXian-Bold Type0
+  font obj 18   none  ZXRCOU+DengXian-Bold 
+  font obj 19   EMBED ? 
+  font obj 21   none  XWJAPW+DengXian-Light Type0
+  font obj 23   none  XWJAPW+DengXian-Light 
+  font obj 24   EMBED ? 
+  font obj 42   none  QHIUOC+Consolas Type0
+  font obj 44   none  QHIUOC+Consolas 
+  font obj 45   EMBED ? 
+  font obj 56   none  OBUTYO+Consolas-Bold Type0
+  font obj 58   none  OBUTYO+Consolas-Bold 
+  font obj 59   EMBED ? 
+
+names in docx that look like fonts: []

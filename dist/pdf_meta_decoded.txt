@@ -1,0 +1,32 @@
+Title [UTF-16BE] len=44 -> 作屔셔屲称：FPGA实时图像预处理加速系统
+Title [UTF-16BE] len=6 -> 摘要
+Title [UTF-16BE] len=21 -> 第一部分 作屔셩芏�
+Title [UTF-16BE] len=20 -> 1.1 功能与特性
+Title [UTF-16BE] len=19 -> 1.2 应畜⢘虗�
+Title [UTF-16BE] len=22 -> 1.3 主要技术特点
+Title [UTF-16BE] len=22 -> 1.4 主要性能指标
+Title [UTF-16BE] len=20 -> 1.5 主要创新点
+Title [UTF-16BE] len=18 -> 1.6 设计流程
+Title [UTF-16BE] len=30 -> 第二部分 系统组成及功能说明
+Title [UTF-16BE] len=18 -> 2.1 整体介绍
+Title [UTF-16BE] len=22 -> 2.2 硬件系统介绍
+Title [UTF-16BE] len=22 -> 2.3 软件系统介绍
+Title [UTF-16BE] len=30 -> 第三部分 完成情况及性能参数
+Title [UTF-16BE] len=18 -> 3.1 整体介绍
+Title [UTF-16BE] len=18 -> 3.2 工程成果
+Title [UTF-16BE] len=30 -> 3.3 特性成果（量化指标）
+Title [UTF-16BE] len=16 -> 第四部分 总结
+Title [UTF-16BE] len=21 -> 4.1 可扩屜啎䭙�
+Title [UTF-16BE] len=18 -> 4.2 心得体会
+Title [UTF-16BE] len=20 -> 第五部分 参考文献
+Author [UTF-16BE] len=10 -> 平芜春烬
+Creator [UTF-16BE] len=69 -> Microsoft® Word 适畜⡎踀 䴀椀挀爀漀猀漀昀琀 ㌀㘀�
+Producer [UTF-16BE] len=69 -> Microsoft® Word 适畜⡎踀 䴀椀挀爀漀猀漀昀琀 ㌀㘀�
+
+上面解出的元数据里含 大学   : 0 条
+上面解出的元数据里含 学院   : 0 条
+上面解出的元数据里含 学校   : 0 条
+上面解出的元数据里含 姓名   : 0 条
+上面解出的元数据里含 学号   : 0 条
+上面解出的元数据里含 老师   : 0 条
+上面解出的元数据里含 指导   : 0 条

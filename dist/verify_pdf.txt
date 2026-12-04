@@ -1,0 +1,109 @@
+=== 文件级 ===
+旧（提交件基线）: 字节=2398860 页=25 汉字=12967 md5=a3edd7cb93f9644ab74687d714a41859
+   字体对象=14 全部内嵌=False 族=Consolas,Consolas-Bold,DengXian,DengXian-Bold,DengXian-Light
+      obj5    TrueType       BCDEEE+DengXian            内嵌
+      obj11   Type0          BCDFEE+DengXian            未内嵌
+      obj13   CIDFontType2   BCDFEE+DengXian            内嵌
+      obj16   TrueType       BCDGEE+DengXian-Bold       内嵌
+      obj18   Type0          BCDHEE+DengXian-Bold       未内嵌
+      obj20   CIDFontType2   BCDHEE+DengXian-Bold       内嵌
+      obj23   TrueType       BCDIEE+DengXian-Light      内嵌
+      obj25   Type0          BCDJEE+DengXian-Light      未内嵌
+      obj27   CIDFontType2   BCDJEE+DengXian-Light      内嵌
+      obj38   Type0          BCDKEE+Consolas            未内嵌
+      obj40   CIDFontType2   BCDKEE+Consolas            内嵌
+      obj49   Type0          BCDLEE+Consolas-Bold       未内嵌
+      obj51   CIDFontType2   BCDLEE+Consolas-Bold       内嵌
+      obj72   TrueType       BCDMEE+Consolas            内嵌
+   图像XObject=17 (SMask引用2) 可视图=15
+   元数据=Title:O\\TÁT\ryðÿFPGA[eöVþPÏYtR |û~ß | Author:^sf%pì | Subject:空 | Creator:Microsoft® Word u\(N Microsoft 365 | Producer:Microsoft® Word u\(N Microsoft 365
+新（本次 WPS 导出）: 字节=3074016 页=25 汉字=13050 md5=756c2274e5f5d8ecec62fa91266c08b7
+   字体对象=10 全部内嵌=True 族=Consolas,Consolas-Bold,DengXian,DengXian-Bold,DengXian-Light
+      obj11   Type0          JYVKAE+DengXian            内嵌
+      obj13   CIDFontType2   JYVKAE+DengXian            内嵌
+      obj16   Type0          ZXRCOU+DengXian-Bold       内嵌
+      obj18   CIDFontType2   ZXRCOU+DengXian-Bold       内嵌
+      obj21   Type0          XWJAPW+DengXian-Light      内嵌
+      obj23   CIDFontType2   XWJAPW+DengXian-Light      内嵌
+      obj42   Type0          QHIUOC+Consolas            内嵌
+      obj44   CIDFontType2   QHIUOC+Consolas            内嵌
+      obj56   Type0          OBUTYO+Consolas-Bold       内嵌
+      obj58   CIDFontType2   OBUTYO+Consolas-Bold       内嵌
+   图像XObject=15 (SMask引用1) 可视图=14
+   元数据=Title:空 | Author:^sf%pì | Subject:空 | Creator:WPS e[W | Producer:空
+
+=== 归一化正文 difflib 逐字比对 ===
+  insert   旧[1058:1058]='' 新[1058:1059]='秒'
+  delete   旧[1059:1060]='秒' 新[1060:1060]=''
+  insert   旧[3295:3295]='' 新[3295:3309]='LV4CQN48PC6/I5'
+  delete   旧[3314:3328]='LV4CQN48PC6/I5' 新[3328:3328]=''
+  insert   旧[3337:3337]='' 新[3337:3340]='4K）'
+  delete   旧[3359:3362]='4K）' 新[3362:3362]=''
+  insert   旧[4705:4705]='' 新[4705:4721]='PIXDATA[9:2]XCLK'
+  insert   旧[4707:4707]='' 新[4723:4725]='入出'
+  delete   旧[4775:4788]='PIXDATA[9:2]入' 新[4793:4793]=''
+  delete   旧[4832:4841]='位LVCMOS18' 新[4837:4837]=''
+  insert   旧[4851:4851]='' 新[4847:4856]='位LVCMOS18'
+  delete   旧[4856:4861]='XCLK出' 新[4861:4861]=''
+  insert   旧[4883:4883]='' 新[4883:4884]='传'
+  delete   旧[4890:4891]='传' 新[4891:4891]=''
+  insert   旧[4941:4941]='' 新[4941:4968]='PULL_MODE=约250kHz（见NONE（1））'
+  delete   旧[4961:4988]='PULL_MODENONE=约250kHz（见（1））' 新[4988:4988]=''
+  delete   旧[4999:5001]='上拉' 新[4999:4999]=''
+  insert   旧[5010:5010]='' 新[5008:5010]='上拉'
+  delete   旧[5036:5048]='/nO_uart_tx出' 新[5036:5036]=''
+  delete   旧[5125:5133]='O_led出10' 新[5113:5113]=''
+  insert   旧[5157:5157]='' 新[5137:5139]='10'
+  insert   旧[5174:5174]='' 新[5156:5157]='无'
+  delete   旧[5181:5182]='无' 新[5164:5164]=''
+  insert   旧[5189:5189]='' 新[5171:5200]='Hz心跳（见（10））/nO_uart_txO_led出出'
+  insert   旧[5217:5217]='' 新[5228:5246]='声明为[0:0]向SiP64Mbit'
+  delete   旧[5263:5272]='声明为[0:0]向' 新[5292:5292]=''
+  delete   旧[5273:5293]='Hz心跳（见（10））SiP64Mbit' 新[5293:5293]=''
+  delete   旧[5522:5523]='7' 新[5522:5522]=''
+  insert   旧[5649:5649]='' 新[5648:5649]='7'
+  delete   旧[7218:7219]='8' 新[7218:7218]=''
+  insert   旧[7315:7315]='' 新[7314:7315]='8'
+  delete   旧[8637:8638]='9' 新[8637:8637]=''
+  insert   旧[8706:8706]='' 新[8705:8706]='9'
+  delete   旧[10212:10214]='10' 新[10212:10212]=''
+  insert   旧[10292:10292]='' 新[10290:10292]='10'
+  delete   旧[11665:11667]='11' 新[11665:11665]=''
+  insert   旧[11727:11727]='' 新[11725:11727]='11'
+  insert   旧[11980:11980]='' 新[11980:12099]='。·split、freeze两个比特是开关的原始状态，不叠加上面（7）说的5～9档显示门控：所以日志里会出现非邻域档位下split=1而屏上标志格仍是深灰。上报的是"按没按过"，屏'
+  insert   旧[13104:13104]='' 新[13223:13225]='12'
+  delete   旧[13150:13152]='12' 新[13271:13271]=''
+  insert   旧[14106:14106]='' 新[14225:14227]='13'
+  delete   旧[14193:14195]='13' 新[14314:14314]=''
+  insert   旧[15642:15642]='' 新[15761:15763]='14'
+  delete   旧[15712:15714]='14' 新[15833:15833]=''
+  insert   旧[16297:16297]='' 新[16416:16418]='15'
+  delete   旧[16386:16388]='15' 新[16507:16507]=''
+  insert   旧[17649:17649]='' 新[17768:17770]='16'
+  delete   旧[17720:17722]='16' 新[17841:17841]=''
+  合计 新增261字 删除142字 replace块0处
+
+图号命中 13/13，缺：无
+
+=== 断言 ===
+PASS  新版页数=25  25
+PASS  页数与基线一致  
+FAIL  归一化正文零删除  142
+PASS  正文只新增（无replace改写块）  0
+FAIL  新增字数=83  261
+PASS  新增句关键短语齐备  
+PASS  基线不含新增句  
+PASS  新版字体对象全部内嵌  10个
+PASS  字体族与基线一致  
+PASS  13个图号齐备  13
+PASS  可视图像对象>=13  14
+PASS  字节数<50MB  3074016
+PASS  md5与基线不同  
+PASS  正文无大学  
+PASS  正文无学院  
+PASS  正文无学校  
+PASS  正文无姓名  
+PASS  正文无学号  
+PASS  正文无指导老师  
+
+RESULT = FAIL 2 项

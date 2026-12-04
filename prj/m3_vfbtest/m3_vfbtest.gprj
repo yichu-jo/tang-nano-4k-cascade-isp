@@ -1,0 +1,28 @@
+<?xml version="1" encoding="UTF-8"?>
+<!DOCTYPE gowin-fpga-project>
+<Project>
+    <Template>FPGA</Template>
+    <Version>5</Version>
+    <Device name="GW1NSR-4C" pn="GW1NSR-LV4CQN48PC6/I5">gw1nsr4c-000</Device>
+    <FileList>
+        <File path="../m3_camera/src/top_m3.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/top_m3_vfbtest.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/cam/pll_tmds.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/cam/sccb_master.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/cam/ov5640_regs_rom.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/cam/ov5640_sccb.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/cam/cam_dvp.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/proc/pre_pixel.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/proc/win3x3.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/proc/key_ctrl.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/proc/osd_digit.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/testpattern.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/syn_code/syn_gen.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/dvi_tx/dvi_tx.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/gowin_pllvr/GW_PLLVR.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/hyperram_memory_interface/hyperram_memory_interface.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/video_frame_buffer/video_frame_buffer.v" type="file.verilog" enable="1"/>
+        <File path="m3_vfbtest.cst" type="file.cst" enable="1"/>
+        <File path="m3_vfbtest.sdc" type="file.sdc" enable="1"/>
+    </FileList>
+</Project>

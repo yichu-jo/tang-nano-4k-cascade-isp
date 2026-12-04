@@ -1,0 +1,13 @@
+work 内部重复组：[['129.jpg', '230.jpg'], ['130.jpg', '231.jpg'], ['131.jpg', '232.jpg'], ['132.jpg', '233.jpg'], ['133.jpg', '234.jpg'], ['134.jpg', '235.jpg'], ['135.jpg', '236.jpg'], ['136.jpg', '237.jpg'], ['137.jpg', '238.jpg'], ['138.jpg', '239.jpg'], ['139.jpg', '240.jpg'], ['141.jpg', '241.jpg'], ['142.jpg', '242.jpg'], ['143.jpg', '243.jpg'], ['144.jpg', '244.jpg'], ['145.jpg', '245.jpg'], ['146.jpg', '246.jpg']]
+report/figs/fig2_2_hookup.jpg      a3f4382746  与 work 同图：无  EXIF：无 EXIF
+report/figs/fig2_3_overall.jpg     7bd762516d  与 work 同图：无  EXIF：无 EXIF
+report/figs/fig3_1_camera.jpg      bd8e3e7978  与 work 同图：无  EXIF：无 EXIF
+report/figs/fig3_2_back.jpg        3f1330d646  与 work 同图：无  EXIF：无 EXIF
+
+候选裸板/整机照 EXIF 与尺寸：
+  report/work/143.jpg      1600x1200    420374 B  EXIF：无 EXIF
+  report/work/144.jpg      1600x1200    483748 B  EXIF：无 EXIF
+  report/work/145.jpg      1600x1200    356761 B  EXIF：无 EXIF
+  report/work/146.jpg      1600x1200    362516 B  EXIF：无 EXIF
+  report/work/129.jpg      1600x1200    387371 B  EXIF：无 EXIF
+  report/work/247.jpg      1600x1200    219678 B  EXIF：无 EXIF

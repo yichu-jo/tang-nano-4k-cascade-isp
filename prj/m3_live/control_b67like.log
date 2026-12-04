@@ -1,0 +1,109 @@
+*** GOWIN Tcl Command Line Console  *** 
+Open project D:/qoderproject/qiansai/prj/m3_live/m3_live.gprj finished
+GowinSynthesis start
+Running parser ...
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\top_m3.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\cam\pll_tmds.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\cam\sccb_master.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\cam\ov5640_regs_rom.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\cam\ov5640_sccb.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\cam\cam_dvp.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\proc\pre_pixel.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\proc\win3x3.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\proc\hist_eq.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\proc\uart_tx.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\proc\key_ctrl.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\proc\osd_digit.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\testpattern.v'
+WARN  (EX3792) : Literal value 'd010 truncated to fit in 3 bits("D:\qoderproject\qiansai\prj\m3_camera\src\testpattern.v":326)
+WARN  (EX3792) : Literal value 'd011 truncated to fit in 3 bits("D:\qoderproject\qiansai\prj\m3_camera\src\testpattern.v":327)
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\syn_code\syn_gen.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\dvi_tx\dvi_tx.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\gowin_pllvr\GW_PLLVR.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\hyperram_memory_interface\hyperram_memory_interface.v'
+Analyzing Verilog file 'D:\qoderproject\qiansai\prj\m3_camera\src\video_frame_buffer\video_frame_buffer.v'
+Compiling module 'top_m3'("D:\qoderproject\qiansai\prj\m3_camera\src\top_m3.v":7)
+Compiling module 'key_ctrl(MODE_MAX=4'd15)'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\key_ctrl.v":25)
+Compiling module 'ov5640_sccb'("D:\qoderproject\qiansai\prj\m3_camera\src\cam\ov5640_sccb.v":5)
+Compiling module 'ov5640_regs_rom'("D:\qoderproject\qiansai\prj\m3_camera\src\cam\ov5640_regs_rom.v":3)
+Extracting RAM for identifier 'mem'("D:\qoderproject\qiansai\prj\m3_camera\src\cam\ov5640_regs_rom.v":11)
+Compiling module 'sccb_master'("D:\qoderproject\qiansai\prj\m3_camera\src\cam\sccb_master.v":6)
+Compiling module 'cam_dvp(RB_SWAP=1)'("D:\qoderproject\qiansai\prj\m3_camera\src\cam\cam_dvp.v":5)
+Compiling module 'pre_pixel'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\pre_pixel.v":18)
+Compiling module 'win3x3'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\win3x3.v":13)
+Extracting RAM for identifier 'buf0'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\win3x3.v":92)
+Extracting RAM for identifier 'buf1'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\win3x3.v":93)
+Extracting RAM for identifier 'buf2'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\win3x3.v":94)
+Compiling module 'hist_eq'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\hist_eq.v":50)
+Extracting RAM for identifier 'hist'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\hist_eq.v":149)
+Compiling module 'Video_Frame_Buffer_Top'("D:\qoderproject\qiansai\prj\m3_camera\src\video_frame_buffer\video_frame_buffer.v":3014)
+Compiling module '**'("D:\qoderproject\qiansai\prj\m3_camera\src\video_frame_buffer\video_frame_buffer.v":3013)
+Compiling module 'HyperRAM_Memory_Interface_Top'("D:\qoderproject\qiansai\prj\m3_camera\src\hyperram_memory_interface\hyperram_memory_interface.v":3735)
+Compiling module '**'("D:\qoderproject\qiansai\prj\m3_camera\src\hyperram_memory_interface\hyperram_memory_interface.v":3734)
+WARN  (EX1998) : Net '**' does not have a driver("D:\qoderproject\qiansai\prj\m3_camera\src\hyperram_memory_interface\hyperram_memory_interface.v":3734)
+Compiling module 'GW_PLLVR'("D:\qoderproject\qiansai\prj\m3_camera\src\gowin_pllvr\GW_PLLVR.v":8)
+Compiling module 'syn_gen'("D:\qoderproject\qiansai\prj\m3_camera\src\syn_code\syn_gen.v":1)
+Compiling module 'osd_digit'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\osd_digit.v":7)
+Compiling module 'pll_tmds'("D:\qoderproject\qiansai\prj\m3_camera\src\cam\pll_tmds.v":4)
+Compiling module 'DVI_TX_Top'("D:\qoderproject\qiansai\prj\m3_camera\src\dvi_tx\dvi_tx.v":1048)
+Compiling module '**'("D:\qoderproject\qiansai\prj\m3_camera\src\dvi_tx\dvi_tx.v":1047)
+Compiling module 'uart_tx'("D:\qoderproject\qiansai\prj\m3_camera\src\proc\uart_tx.v":7)
+Compiling module 'Reset_Sync'("D:\qoderproject\qiansai\prj\m3_camera\src\top_m3.v":764)
+NOTE  (EX0101) : Current top module is "top_m3"
+WARN  (EX0211) : The output port "rd_data[10]" of module "~hpram_wd.HyperRAM_Memory_Interface_Top_" has no driver, assigning undriven bits to Z, simulation mismatch possible("D:\qoderproject\qiansai\prj\m3_camera\src\hyperram_memory_interface\hyperram_memory_interface.v":3734)
+WARN  (EX0211) : The output port "rd_data[5]" of module "~hpram_wd.HyperRAM_Memory_Interface_Top_" has no driver, assigning undriven bits to Z, simulation mismatch possible("D:\qoderproject\qiansai\prj\m3_camera\src\hyperram_memory_interface\hyperram_memory_interface.v":3734)
+WARN  (EX0211) : The output port "rd_data[10]" of module "~hpram_lane.HyperRAM_Memory_Interface_Top__Z1" has no driver, assigning undriven bits to Z, simulation mismatch possible("D:\qoderproject\qiansai\prj\m3_camera\src\hyperram_memory_interface\hyperram_memory_interface.v":3734)
+WARN  (EX0211) : The output port "rd_data[5]" of module "~hpram_lane.HyperRAM_Memory_Interface_Top__Z1" has no driver, assigning undriven bits to Z, simulation mismatch possible("D:\qoderproject\qiansai\prj\m3_camera\src\hyperram_memory_interface\hyperram_memory_interface.v":3734)
+WARN  (EX0211) : The output port "addr_d[19]" of module "~hpram_init.HyperRAM_Memory_Interface_Top_" has no driver, assigning undriven bits to Z, simulation mismatch possible("D:\qoderproject\qiansai\prj\m3_camera\src\hyperram_memory_interface\hyperram_memory_interface.v":3734)
+[5%] Running netlist conversion ...
+WARN  (CV0020) : Input PIXDATA[1:0] is unused("D:\qoderproject\qiansai\prj\m3_camera\src\top_m3.v":24)
+Running device independent optimization ...
+[10%] Optimizing Phase 0 completed
+[15%] Optimizing Phase 1 completed
+[25%] Optimizing Phase 2 completed
+Running inference ...
+[30%] Inferring Phase 0 completed
+[40%] Inferring Phase 1 completed
+[50%] Inferring Phase 2 completed
+[55%] Inferring Phase 3 completed
+Running technical mapping ...
+[60%] Tech-Mapping Phase 0 completed
+[65%] Tech-Mapping Phase 1 completed
+[75%] Tech-Mapping Phase 2 completed
+[80%] Tech-Mapping Phase 3 completed
+[90%] Tech-Mapping Phase 4 completed
+[95%] Generate netlist file "D:\qoderproject\qiansai\prj\m3_live\impl\gwsynthesis\m3_live.vg" completed
+[100%] Generate report file "D:\qoderproject\qiansai\prj\m3_live\impl\gwsynthesis\m3_live_syn.rpt.html" completed
+GowinSynthesis finish
+Reading netlist file: "D:\qoderproject\qiansai\prj\m3_live\impl\gwsynthesis\m3_live.vg"
+Parsing netlist file "D:\qoderproject\qiansai\prj\m3_live\impl\gwsynthesis\m3_live.vg" completed
+Processing netlist completed
+Reading constraint file: "D:\qoderproject\qiansai\prj\m3_live\m3_live.cst"
+Physical Constraint parsed completed
+Running placement......
+[10%] Placement Phase 0 completed
+[20%] Placement Phase 1 completed
+[30%] Placement Phase 2 completed
+WARN  (TA1117) : Can't calculate clocks' relationship between: "I_clk" and "pix_clk"
+WARN  (TA1117) : Can't calculate clocks' relationship between: "I_clk" and "serial_clk"
+[50%] Placement Phase 3 completed
+Running routing......
+[60%] Routing Phase 0 completed
+[70%] Routing Phase 1 completed
+[80%] Routing Phase 2 completed
+WARN  (PR1014) : Generic routing resource will be used to clock signal 'I_clk_d' by the specified constraint. And then it may lead to the excessive delay or skew
+[90%] Routing Phase 3 completed
+Running timing analysis......
+[95%] Timing analysis completed
+Placement and routing completed
+Bitstream generation in progress......
+Bitstream generation completed
+Running power analysis......
+[100%] Power analysis completed
+Generate file "D:\qoderproject\qiansai\prj\m3_live\impl\pnr\m3_live.power.html" completed
+Generate file "D:\qoderproject\qiansai\prj\m3_live\impl\pnr\m3_live.pin.html" completed
+Generate file "D:\qoderproject\qiansai\prj\m3_live\impl\pnr\m3_live.rpt.html" completed
+Generate file "D:\qoderproject\qiansai\prj\m3_live\impl\pnr\m3_live.rpt.txt" completed
+Generate file "D:\qoderproject\qiansai\prj\m3_live\impl\pnr\m3_live.tr.html" completed
+Tue Oct 27 20:39:10 2026
+

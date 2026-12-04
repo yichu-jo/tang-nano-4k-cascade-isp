@@ -1,0 +1,6 @@
+A/B：临时件 _exp_src.docx 现在 = 未清元数据的原始 docx（跳过 python-docx 重写这一步）
+
+D:/qoderproject/qiansai/report\技术文档_v1.docx  字节=2319133  md5=e3599791c91ea8a9c5b7010d602e8b25
+D:/qoderproject/qiansai/report\_exp_src.docx  字节=2319133  md5=e3599791c91ea8a9c5b7010d602e8b25
+
+两份一致 = True

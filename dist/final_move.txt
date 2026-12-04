@@ -1,0 +1,47 @@
+移入 承诺书官方空白模板.pdf (148750 B)  md5 125129166c -> 125129166c  OK
+清单.txt 已追加留档说明
+
+=== Desktop 剩余文件（应无本项目件）===
+  34fbe7c958e2afdc611ca68f07104ce9.docx  5074090 B
+  CanMV IDE K230.lnk  698 B
+  Cherry Studio.lnk  882 B
+  C课程设计实验指导书new.doc  1931721 B
+  DeepSeek Harness.lnk  938 B
+  Dev-C++.lnk  864 B
+  DocNav.lnk  796 B
+  Escape the Backrooms.url  203 B
+  GitHub Desktop.lnk  2374 B
+  Gowin_V1.9.11.03 Education (64-bit).lnk  981 B
+  Keil uVision5.LNK  768 B
+  Kimi.lnk  2268 B
+  LS-数字逻辑实验指导手册-整理版-20170315.pdf  2657165 B
+  OpenCode.lnk  2359 B
+  Qoder CN.lnk  2446 B
+  Qt Creator 5.0.2 (Community).lnk  593 B
+  STM32入门教程.pptx  25131880 B
+  TRAE CN.lnk  749 B
+  Visual Studio 2022.lnk  1029 B
+  Visual Studio Code.lnk  830 B
+  Vitis HLS 2023.1.lnk  727 B
+  Vivado 2023.1.lnk  951 B
+  bf4c15aa87eec58270e26a5970114822.pdf  270594 B
+  c++/
+  desktop.ini  674 B
+  geek.exe  7546512 B
+  logisim-hust-20200118.exe  4360351 B
+  ~$赛题.docx  162 B
+  “智糖卫控PRO系统”--基于水凝胶传感器.pdf  1734032 B
+  夸克.lnk  777 B
+  夸克网盘.lnk  1023 B
+  实验视频.zip  82908511 B
+  抖音.lnk  768 B
+  数电/
+  智糖卫控.pptx  26049965 B
+  百度网盘.lnk  822 B
+  第十七届蓝桥杯大赛软件赛省赛_CB.pdf  217267 B
+  计算方法/
+  赵许喆.doc  805634 B
+  赵许喆竞赛优胜奖/
+  酷狗音乐.lnk  962 B
+  金考典考试软件.lnk  632 B
+  鸿图对战平台(红警战网).lnk  1941 B

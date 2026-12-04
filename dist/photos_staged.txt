@@ -1,0 +1,8 @@
+作品全貌图.jpg                        JPEG  1600x1200     342260 B  exif=无  md5=7bd762516d929ae00b3ca251d67d2c10
+开发板照片1-正面带摄像头.jpg                JPEG  1600x1200     463921 B  exif=无  md5=bd8e3e7978c2297d6300d3bb97233d9f
+开发板照片2-背面标签.jpg                  JPEG  1600x1200     403592 B  exif=无  md5=3f1330d6468d37f93269b28e774bd19a
+开发板照片3-裸板排针面.jpg                 JPEG  1600x1200     420374 B  exif=无  md5=17e2a70d0574b8a378b2407a1083ffec
+开发板照片4-裸板底面.jpg                  JPEG  1600x1200     483748 B  exif=无  md5=d221a4e9672a2b274ead453b0defde3a
+
+目录：C:/Users/23151/Desktop\报名照片  （5 个文件）
+其他内容：作品全貌图.jpg, 开发板照片1-正面带摄像头.jpg, 开发板照片2-背面标签.jpg, 开发板照片3-裸板排针面.jpg, 开发板照片4-裸板底面.jpg

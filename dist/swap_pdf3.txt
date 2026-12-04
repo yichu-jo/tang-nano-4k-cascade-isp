@@ -1,0 +1,6 @@
+判据全过（25页A4 / 零丢字 / 字体内嵌 / 38图 / 新句在旧句没），开始换件。
+旧版留档 -> 技术文档_20261104_WPS版_README节号笔误.pdf md5=bb2e487e2eb6ed916989a5470ca4d83b size=3079747 nlink=3
+report 已替换：md5=cd9fe48b770979c2d1c5ef7feae0ea20 size=3079747
+提交件重建：md5=cd9fe48b770979c2d1c5ef7feae0ea20 size=3079747 nlink=2 一致=True
+清单已更新：md5 bb2e487e2eb6ed916989a5470ca4d83b -> cd9fe48b770979c2d1c5ef7feae0ea20，字节 3079747
+根目录残留同名件=False

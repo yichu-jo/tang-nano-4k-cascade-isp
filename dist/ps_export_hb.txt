@@ -1,0 +1,5 @@
+﻿start 22:33:54
+22:33:56  app created, new pid = 65784
+22:33:57  opened read-write
+22:33:58  pages = 25
+22:33:58  calling ExportAsFixedFormat

@@ -1,0 +1,7 @@
+*** GOWIN Tcl Command Line Console  *** 
+Open project D:/qoderproject/qiansai/prj/m3_live/m3_live.gprj finished
+unknown route option value
+
+    while executing
+"set_option -route_option 3"
+    (file "roll_p1r3.tcl" line 6)

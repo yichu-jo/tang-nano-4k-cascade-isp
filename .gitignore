@@ -1,0 +1,22 @@
+# 大型媒体与个人材料（只留在磁盘，不入库）
+*.mp4
+微信图片_*.jpg
+tmp_frames/
+video/
+report/
+提交件/
+archive_c/
+archive_desktop/
+ref/
+ref2/
+
+# FPGA 编译产物与本地工具状态
+prj/**/impl/
+*.gprj.user
+__pycache__/
+Thumbs.db
+desktop.ini
+
+# dist 内的旧副本目录（以 dist 根目录文件为准）
+dist/_y/
+dist/stage/

@@ -1,0 +1,39 @@
+包内文件 161 个
+
+命中别人/本机绝对路径的文件（按路径种类）：
+prj/m3_live/b66_final.log                                                ['D:\\qoderproject']
+prj/m3_live/b67.log                                                      ['D:\\qoderproject']
+prj/m3_live/b68.log                                                      ['D:\\qoderproject']
+prj/m3_live/b68b.log                                                     ['D:\\qoderproject']
+prj/m3_live/build.log                                                    ['D:\\qoderproject']
+prj/m3_live/build_a2.log                                                 ['D:\\qoderproject']
+prj/m3_live/build_a2b.log                                                ['D:\\qoderproject']
+prj/m3_live/build_a2c.log                                                ['D:\\qoderproject']
+prj/m3_live/build_a2d.log                                                ['D:\\qoderproject']
+prj/m3_live/build_b68_final.log                                          ['D:\\qoderproject']
+prj/m3_live/control_b67like.log                                          ['D:\\qoderproject']
+prj/m3_live/rebuild46.log                                                ['D:\\qoderproject']
+prj/m3_live/roll_p0r0.log                                                ['D:\\qoderproject']
+prj/m3_live/roll_p0r1.log                                                ['D:\\qoderproject']
+prj/m3_live/roll_p0r2.log                                                ['D:\\qoderproject']
+prj/m3_live/roll_p1r0.log                                                ['D:\\qoderproject']
+prj/m3_live/roll_p1r1.log                                                ['D:\\qoderproject']
+prj/m3_live/roll_p2r0.log                                                ['D:\\qoderproject']
+prj/m3_live/roll_p2r1.log                                                ['D:\\qoderproject']
+prj/m3_live/roll_p2r2.log                                                ['D:\\qoderproject']
+prj/m3_live/reports_b68/m3_live.log                                      ['D:\\qoderproject']
+prj/m3_live/reports_b68/m3_live.rpt.txt                                  ['D:\\qoderproject']
+prj/m3_live/reports_b68/m3_live_tr_content.html                          ['D:\\qoderproject']
+prj/m3_vfbtest/build.log                                                 ['D:\\qoderproject']
+
+xmebius 目录内容：
+  prj/m3_camera/src/xmebius/i2c_config.v
+  prj/m3_camera/src/xmebius/i2c_master_bit_ctrl.v
+  prj/m3_camera/src/xmebius/i2c_master_byte_ctrl.v
+  prj/m3_camera/src/xmebius/i2c_master_defines.v
+  prj/m3_camera/src/xmebius/i2c_master_top.v
+  prj/m3_camera/src/xmebius/ov5640_i2c.v
+  prj/m3_camera/src/xmebius/ov5640_reg_cfg.v
+  prj/m3_camera/src/xmebius/ov5640_rx.v
+  prj/m3_camera/src/xmebius/top.cst
+  prj/m3_camera/src/xmebius/top.v

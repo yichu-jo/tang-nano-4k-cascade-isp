@@ -1,0 +1,39 @@
+技术文档正文 29572 字（去空白后 23410）
+
+海报关键串 -> 文档里是否有同一写法：
+  15 档         带空格 False 去空白 True
+  11 算子        带空格 False 去空白 True
+  3 几何变换       带空格 False 去空白 True
+  59~61        带空格 False 去空白 False
+  2213         带空格 True 去空白 True
+  2304         带空格 True 去空白 True
+  97%          带空格 True 去空白 True
+  10/10        带空格 True 去空白 True
+  2.5/8        带空格 True 去空白 True
+  57%          带空格 True 去空白 True
+  79.76        带空格 True 去空白 True
+  44.86        带空格 True 去空白 True
+  115200       带空格 True 去空白 True
+  115384       带空格 True 去空白 True
+  3574         带空格 True 去空白 True
+  60.3         带空格 True 去空白 True
+  168.75       带空格 True 去空白 True
+  1.69         带空格 True 去空白 True
+  4608         带空格 True 去空白 True
+  640×480      带空格 True 去空白 True
+  800×480      带空格 True 去空白 True
+  21.09375     带空格 True 去空白 True
+  307200       带空格 True 去空白 True
+  908          带空格 True 去空白 True
+  16 个         带空格 False 去空白 True
+  225          带空格 True 去空白 True
+  12 档         带空格 False 去空白 True
+  build 68     带空格 False 去空白 False
+  V1.9.11.03   带空格 True 去空白 True
+
+文档里找不到的：['59~61', 'build 68']
+
+【A1】页面 59.4 x 84.1 cm，位图 3508 x 4967 px，色彩 DeviceRGB => 满幅 150 dpi（纵向 150 dpi）
+   DCTDecode(JPEG) 原样导出 D:\qoderproject\qiansai\report\poster\from_pdf_A1.jpg
+【A3】页面 29.7 x 42.0 cm，位图 3508 x 4967 px，色彩 DeviceRGB => 满幅 300 dpi（纵向 300 dpi）
+   DCTDecode(JPEG) 原样导出 D:\qoderproject\qiansai\report\poster\from_pdf_A3.jpg

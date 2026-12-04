@@ -1,0 +1,27 @@
+== 包内日志：fps 全分布 + 低 fps 落在哪一档 ==
+  prj/m3_live/evidence/uart_b66_clean_54s.csv    n=  3290 低59占  0.00%  分布[(60, 2277), (61, 1013)]
+  prj/m3_live/host/solo.csv                      n=   263 低59占  0.00%  分布[(60, 172), (61, 91)]
+  prj/m3_live/host/uart_log_20261026_211509.csv  n= 29052 低59占  0.00%  分布[(60, 20327), (61, 8725)]
+  prj/m3_live/host/uart_log_20261026_212326.csv  n=  7806 低59占  0.00%  分布[(60, 7806)]
+  prj/m3_live/host/uart_log_20261026_212809.csv  n= 30246 低59占  0.00%  分布[(60, 21225), (61, 9019), (62, 2)]
+  prj/m3_live/host/uart_log_20261026_214550.csv  n= 31252 低59占  0.00%  分布[(60, 21930), (61, 9322)]
+  prj/m3_live/host/uart_log_20261026_220341.csv  n=  3956 低59占  0.00%  分布[(60, 2708), (61, 1248)]
+  prj/m3_live/host/uart_log_20261026_220553.csv  n=  1177 低59占  0.00%  分布[(60, 880), (61, 297)]
+  prj/m3_live/host/uart_log_20261026_222825.csv  n=  2073 低59占  0.00%  分布[(60, 1473), (61, 600)]
+  prj/m3_live/host/uart_log_20261026_224249.csv  n=  3290 低59占  0.00%  分布[(60, 2277), (61, 1013)]
+  prj/m3_live/host/uart_log_20261027_200126.csv  n=  8913 低59占  0.24%  分布[(0, 21), (60, 6270), (61, 2622)]
+        低 fps 的档位: {'0': 21}   样本: 行8771 mode=0 fps=0; 行8772 mode=0 fps=0; 行8773 mode=0 fps=0; 行8774 mode=0 fps=0; 行8775 mode=0 fps=0; 行8776 mode=0 fps=0
+  prj/m3_live/host/uart_log_20261027_201259.csv  n=  3926 低59占  0.00%  分布[(60, 2776), (61, 1150)]
+  prj/m3_live/host/uart_log_20261027_202345.csv  n=  3574 低59占  0.00%  分布[(60, 2523), (61, 1051)]
+  prj/m3_live/host/uart_log_20261027_202455.csv  n=  3175 低59占  0.00%  分布[(60, 2215), (61, 960)]
+  prj/m3_live/host/uart_record.csv               n=     0 低59占  0.00%  分布[]
+
+== b68 构建日志：资源与时序 ==
+  --- b68.log ---
+      Timing analysis completed
+  --- b68b.log ---
+      Timing analysis completed
+  --- build_b68_final.log ---
+      Timing analysis completed
+  --- b66_final.log ---
+      Timing analysis completed

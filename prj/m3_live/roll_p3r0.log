@@ -1,0 +1,7 @@
+*** GOWIN Tcl Command Line Console  *** 
+Open project D:/qoderproject/qiansai/prj/m3_live/m3_live.gprj finished
+unknown place option value
+
+    while executing
+"set_option -place_option 3"
+    (file "roll_p3r0.tcl" line 5)

@@ -1,0 +1,31 @@
+根目录散文件            25 B  C:/Users/23151\.condarc
+根目录散文件           199 B  C:/Users/23151\.gitconfig
+根目录散文件            15 B  C:/Users/23151\.python_history
+根目录散文件      20971520 B  C:/Users/23151\NTUSER.DAT
+根目录散文件       5264384 B  C:/Users/23151\ntuser.dat.LOG1
+根目录散文件       5228544 B  C:/Users/23151\ntuser.dat.LOG2
+根目录散文件         65536 B  C:/Users/23151\NTUSER.DAT{003951b2-4722-11f0-b41f-9c67d6835210}.TM.blf
+根目录散文件        524288 B  C:/Users/23151\NTUSER.DAT{003951b2-4722-11f0-b41f-9c67d6835210}.TMContainer00000000000000000001.regtrans-ms
+根目录散文件        524288 B  C:/Users/23151\NTUSER.DAT{003951b2-4722-11f0-b41f-9c67d6835210}.TMContainer00000000000000000002.regtrans-ms
+根目录散文件            20 B  C:/Users/23151\ntuser.ini
+视频类         234421105 B  C:/Users/23151/Desktop/原片转码_1080p_非提交稿.mp4
+视频类         100522964 B  C:/Users/23151/Desktop/嵌赛演示视频-FPGA实时图像预处理加速系统.mp4
+视频类         131940503 B  C:/Users/23151/Desktop/嵌赛演示视频-草稿v6-全画幅.mp4
+视频类         184256714 B  C:/Users/23151/Downloads/VID_20261031_160914_8K.mp4
+视频类            524288 B  C:/Users/23151/Documents/WXWork/1688856932615376/Cache/Video/2025-08/video.mp4
+视频类           1248785 B  C:/Users/23151/Documents/WXWork/1688856932615376/Cache/Video/2025-10/video.mp4
+视频类           1690826 B  C:/Users/23151/Documents/WXWork/1688856932615376/Cache/Video/2025-11/video.mp4
+视频类          44100708 B  C:/Users/23151/Documents/WXWork/1688856932615376/Cache/Video/2026-07/video.mp4
+视频类              4282 B  C:/Users/23151/.qoder-cn/logs/sessions/D--qoder-Qoder-CN/08f486c4-4aef-4126-be4c-fee0d8790e70/segments/2026-10-23T06-28-15-364+08-00-8k5iy9-p89544.jsonl
+视频类              4282 B  C:/Users/23151/.qoder-cn/logs/sessions/D--qoder-Qoder-CN/110b46ea-7ad1-4d4b-8344-66a96020efa6/segments/2026-10-23T06-28-15-364+08-00-8k5iy9-p89544.jsonl
+视频类              1557 B  C:/Users/23151/.qoder-cn/logs/sessions/D--qoder-Qoder-CN/3703d768-ca33-41b1-ab7e-040ba11d0f4f/segments/2026-10-23T06-28-15-364+08-00-8k5iy9-p89544.jsonl
+视频类              4282 B  C:/Users/23151/.qoder-cn/logs/sessions/D--qoder-Qoder-CN/46f844cc-dfba-4f63-bd43-a5a347ace235/segments/2026-10-23T06-28-15-364+08-00-8k5iy9-p89544.jsonl
+视频类              3987 B  C:/Users/23151/.qoder-cn/logs/sessions/D--qoder-Qoder-CN/9b8ab9fe-eb4d-4c62-bef1-afae08ab5f4e/segments/2026-10-23T06-28-15-364+08-00-8k5iy9-p89544.jsonl
+
+D 盘 >50MB    1924208466 B  D:/qoderproject/qiansai/VID_20261031_162054_8K.mp4
+D 盘 >50MB     234421105 B  D:/qoderproject/qiansai/video/out/原片8K转码_1080p.mp4
+D 盘 >50MB     131940503 B  D:/qoderproject/qiansai/video/out/演示视频_草稿v6.mp4
+D 盘 >50MB     100522964 B  D:/qoderproject/qiansai/video/out/演示视频_草稿v5.mp4
+D 盘 >50MB      93856162 B  D:/qoderproject/qiansai/video/out/演示视频_草稿v4.mp4
+D 盘 >50MB      75047624 B  D:/qoderproject/qiansai/video/out/f4_modes.mp4
+D 盘 >50MB      62074176 B  D:/qoderproject/qiansai/video/out/s4_modes.mp4
