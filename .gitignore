@@ -3,7 +3,11 @@
 微信图片_*.jpg
 tmp_frames/
 video/
-report/
+# report 工作文件不入库；技术文档三件套白名单
+report/*
+!report/技术文档草稿_v1.md
+!report/技术文档_v1.docx
+!report/技术文档_v1.pdf
 提交件/
 archive_c/
 archive_desktop/
