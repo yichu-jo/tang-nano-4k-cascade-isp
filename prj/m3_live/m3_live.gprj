@@ -17,6 +17,7 @@
         <File path="../m3_camera/src/proc/win3x3.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/proc/hist_eq.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/proc/uart_tx.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/proc/crc8.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/proc/key_ctrl.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/proc/osd_digit.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/testpattern.v" type="file.verilog" enable="1"/>

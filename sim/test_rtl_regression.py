@@ -280,6 +280,26 @@ def test_rst_sync_and_pll_glitch_immunity() -> None:
     assert "PASS: tb_rst_cdc" in out
 
 
+def test_crc8() -> None:
+    out = run_sim(
+        "tb_crc8",
+        [SIM_DIR / "tb_crc8.v", RTL_ROOT / "proc" / "crc8.v"],
+    )
+    assert "PASS: tb_crc8" in out
+
+
+def test_telemetry_v2_end_to_end() -> None:
+    out = run_sim(
+        "tb_telemetry_v2",
+        [
+            SIM_DIR / "tb_telemetry_v2.v",
+            RTL_ROOT / "proc" / "crc8.v",
+            RTL_ROOT / "proc" / "uart_tx.v",
+        ],
+    )
+    assert "PASS: tb_telemetry_v2" in out
+
+
 def test_generate_visual_comparison() -> None:
     """Generate a composite PNG showing simulated RTL outputs across modes."""
     ensure_dirs()

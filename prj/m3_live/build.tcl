@@ -37,6 +37,15 @@ set_option -use_mspi_as_gpio 1
 # the choice is only which of the four closing layouts to take, and it goes to the fattest mem_hclk
 # margin because PIXCLK has 7.6% left wherever we land and the HyperRAM clock has less than half a
 # percent everywhere.
+# v2 (M3: shared rgb2gray + per-domain reset/CDC + VFB/PLL fault monitor + CRC-8/seq UART)
+# 9-pair PnR sweep (against mem_hclk 79.498 MHz and PIXCLK 41.667 MHz):
+#   place 0 route 0 -> SETUP=21, HOLD=0, mem_hclk 73.041, PIXCLK 42.672
+#   place 0 route 1 -> SETUP=7,  HOLD=0, mem_hclk 77.402, PIXCLK 47.864
+#   place 0 route 2 -> SETUP=8,  HOLD=0, mem_hclk 77.401, PIXCLK 43.559
+#   place 1 route 0 -> SETUP=0,  HOLD=0, mem_hclk 79.811, PIXCLK 44.630 (CLS=2232)
+#   place 1 route 1 -> SETUP=0,  HOLD=0, mem_hclk 79.772, PIXCLK 47.818 (CLS=2232)
+#   place 1 route 2 -> SETUP=0,  HOLD=0, mem_hclk 80.769, PIXCLK 42.399 <- chosen (+1.60% mem_hclk, +1.76% PIXCLK)
+#   place 2 route 0/1/2 -> identical to place 1 route 0/1/2 respectively
 set_option -place_option 1
-set_option -route_option 0
+set_option -route_option 2
 run all

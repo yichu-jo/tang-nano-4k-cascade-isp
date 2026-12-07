@@ -1,107 +1,172 @@
-# A3 recorder: the only process allowed to touch the serial port.
+# Telemetry recorder: the only process allowed to touch the serial port.
 #
-#   run by hand:  python uart_record.py COM7 out.csv        (uart_curve.py starts it for you)
+#   run by hand:  python uart_record.py COM7 out.csv [--v1]   (uart_curve.py starts it for you)
 #
-# It deliberately imports nothing but pyserial and prints nothing after the startup line, so that
-# nothing in this process can be slowed by the plotting.  That was necessary but not sufficient: the
-# bursts that made the curves lie came from read(512) itself - see the comment at the read call.  A
-# recorder run on its own for 45 s produced 2423 packets in 33 distinct stamps, 102 per stamp, and
-# 102 x 5 bytes is exactly the buffer it was asking for.
-#
-# What a gap means - measured, not assumed: a large gap is not the board stopping.  Board-side outages
-# have their own signature, and uart_log_20261027_200126.csv row 8771 is a complete specimen: a 1.01 s gap
-# (after a reset the sensor is re-initialised, so there really are no frames), then 21 rows of fps=0, with
-# mode falling 2 -> 0 because a reset clears the operator counter.  The fps byte counts VSYNC edges over a
-# whole second free-running off the 27 MHz oscillator (top_m3.v: sec_cnt/fps_disp), so it reads 0 whenever
-# that window held no frames - it does not depend on this process receiving anything.
-# The four large gaps show none of that: mode is identical on both sides, the first packet back reports 60,
-# and nominal 16.7 ms spacing resumes with no catch-up burst.  So the board kept framing and kept sending;
-# this process just never got those bytes.
-#
-# Packet, 115200-8N1, six bytes, started on every frame's VSYNC:
-#   0  0xA5                                     sync
+# Protocol v2 (default, 115200-8N1, 8 bytes per frame VSYNC):
+#   0  0x5A                                     sync
 #   1  mode[7:4] | 00 | split[1] | freeze[0]
-#   2  measured fps, packed BCD (0x37 -> 37)
+#   2  measured fps, packed BCD (0x60 -> 60)
 #   3  luma histogram peak bin, 0..255
-#   4  B1's mean-luma threshold, 0..255 (what the binary mode splits at)
-#   5  XOR of bytes 0..4
+#   4  B1's mean-luma threshold, 0..255
+#   5  fault bitmask: [4]=~init_calib, [3]=cfg_err, [2]=pll_unlock, [1]=vout_udf, [0]=vin_ovf
+#   6  frame sequence counter (mod 256)
+#   7  CRC-8/SMBus (poly 0x07, init 0x00) over bytes 0..6
 #
-# A row whose mode is -1 is a checksum-valid but nonsense packet (rejected); the plotter skips those.
+# Legacy v1 (--v1, 6 bytes):
+#   0xA5, flag, fps_bcd, peak, thr, XOR(0..4)
+
+import argparse
 import sys
 import time
 
 import serial
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "COM3"
-CSV = sys.argv[2] if len(sys.argv) > 2 else "uart_record.csv"
 BAUD = 115200
-PLEN = 6
+PLEN_V1 = 6
+PLEN_V2 = 8
+
+FAULT_NAMES = (
+    (0x01, "VIN_OVF"),
+    (0x02, "VOUT_UDF"),
+    (0x04, "PLL_UNLK"),
+    (0x08, "SCCB_ERR"),
+    (0x10, "NO_CALIB"),
+)
 
 
-def bcd(v):
+def bcd(v: int) -> int:
     return (v >> 4) * 10 + (v & 0x0F)
 
 
-def take_packet(buf):
-    # A byte lost anywhere inside a packet makes its checksum fail, and the header is then the next
-    # 0xA5, so the stream re-locks on its own without a separate framing state.
+def crc8_smbus(data: bytes) -> int:
+    c = 0
+    for byte in data:
+        c ^= byte
+        for _ in range(8):
+            c = ((c << 1) ^ 0x07) & 0xFF if (c & 0x80) else ((c << 1) & 0xFF)
+    return c
+
+
+def decode_faults(mask: int) -> str:
+    active = [name for bit, name in FAULT_NAMES if mask & bit]
+    return "|".join(active) if active else "OK"
+
+
+def take_packet_v1(buf: bytearray) -> tuple[bytes | None, int]:
+    bad = 0
     while True:
         i = buf.find(b"\xa5")
         if i < 0:
             buf.clear()
-            return None
+            return None, bad
         del buf[:i]
-        if len(buf) < PLEN:
-            return None
-        p = bytes(buf[:PLEN])
+        if len(buf) < PLEN_V1:
+            return None, bad
+        p = bytes(buf[:PLEN_V1])
         x = 0
         for b in p[:-1]:
             x ^= b
-        if x == p[PLEN - 1]:
-            del buf[:PLEN]
-            return p
+        if x == p[PLEN_V1 - 1]:
+            del buf[:PLEN_V1]
+            return p, bad
+        bad += 1
         del buf[:1]
 
 
-def main():
-    ser = serial.Serial(PORT, BAUD, timeout=0.05)
-    # newline="\n" matters: the plotter tracks its read position in bytes, and Windows text mode would
-    # turn every "\n" into "\r\n" and desync it.
-    out = open(CSV, "w", newline="\n")
-    out.write("t,mode,freeze,split,fps,peak,thr\n")
+def take_packet_v2(buf: bytearray) -> tuple[bytes | None, int]:
+    bad = 0
+    while True:
+        i = buf.find(b"\x5a")
+        if i < 0:
+            buf.clear()
+            return None, bad
+        del buf[:i]
+        if len(buf) < PLEN_V2:
+            return None, bad
+        p = bytes(buf[:PLEN_V2])
+        if crc8_smbus(p[:-1]) == p[PLEN_V2 - 1]:
+            del buf[:PLEN_V2]
+            return p, bad
+        bad += 1
+        del buf[:1]
+
+
+def take_packet(buf: bytearray) -> bytes | None:
+    """Backward-compatible wrapper returning v1 packet or None."""
+    p, _ = take_packet_v1(buf)
+    return p
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="FPGA UART telemetry recorder")
+    parser.add_argument("port", nargs="?", default="COM3")
+    parser.add_argument("csv", nargs="?", default="uart_record.csv")
+    parser.add_argument("--v1", action="store_true", help="Decode legacy 6-byte 0xA5/XOR stream")
+    args = parser.parse_args()
+
+    ser = serial.Serial(args.port, BAUD, timeout=0.05)
+    # newline="\n" matters: uart_curve.py tracks its read position in bytes.
+    out = open(args.csv, "w", newline="\n", encoding="ascii")
+    if args.v1:
+        out.write("t,mode,freeze,split,fps,peak,thr\n")
+    else:
+        out.write("t,seq,mode,freeze,split,fps,peak,thr,fault,bad_crc,seq_drops\n")
     out.flush()
-    print("recorder: %s @ %d -> %s" % (PORT, BAUD, CSV))
+    print("recorder: %s @ %d (%s) -> %s" % (args.port, BAUD, "v1" if args.v1 else "v2", args.csv))
 
     t0 = time.time()
     buf = bytearray()
-    while True:
-        # Read only what the driver already has, never a fixed 512.  pyserial on Windows treats
-        # timeout as an *inactivity* timeout, not a total one: as long as bytes keep arriving,
-        # read(512) keeps waiting for all 512.  At one 5-byte packet per frame that is 102 packets,
-        # which is why every version of this tool stamped its packets in bursts 1.69 s apart - the
-        # number matched the buffer size exactly, and no amount of thread or process splitting could
-        # move it, because the wait was inside read(), not inside the scheduler.
-        n = ser.in_waiting
-        chunk = ser.read(n if n else 1)
-        if not chunk:
-            continue
-        buf.extend(chunk)
-        if len(buf) > 65536:
-            buf.clear()
-        n = 0
+    bad_crc = 0
+    seq_drops = 0
+    prev_seq: int | None = None
+    ok_pkts = 0
+
+    try:
         while True:
-            p = take_packet(buf)
-            if p is None:
-                break
-            m, fl, f, pk, th = p[1] >> 4, p[1] & 3, bcd(p[2]), p[3], p[4]
-            t = time.time() - t0
-            n += 1
-            if f > 99 or m > 15:
-                out.write("%.3f,-1,0,0,0,0,0\n" % t)
+            # Read only what the driver already has (avoid Windows read(512) 1.69s stall).
+            n = ser.in_waiting
+            chunk = ser.read(n if n else 1)
+            if not chunk:
                 continue
-            out.write("%.3f,%d,%d,%d,%d,%d,%d\n" % (t, m, fl & 1, (fl >> 1) & 1, f, pk, th))
-        if n:
-            out.flush()
+            buf.extend(chunk)
+            if len(buf) > 65536:
+                buf.clear()
+            wrote = 0
+            while True:
+                if args.v1:
+                    p, bad_inc = take_packet_v1(buf)
+                else:
+                    p, bad_inc = take_packet_v2(buf)
+                bad_crc += bad_inc
+                if p is None:
+                    break
+                t = time.time() - t0
+                m, fl, f, pk, th = p[1] >> 4, p[1] & 3, bcd(p[2]), p[3], p[4]
+                if args.v1:
+                    if f > 99 or m > 15:
+                        out.write("%.3f,-1,0,0,0,0,0\n" % t)
+                    else:
+                        out.write("%.3f,%d,%d,%d,%d,%d,%d\n" % (t, m, fl & 1, (fl >> 1) & 1, f, pk, th))
+                else:
+                    fault, seq = p[5], p[6]
+                    if f > 99 or m > 15:
+                        out.write("%.3f,%d,-1,0,0,0,0,0,%d,%d,%d\n" % (t, seq, fault, bad_crc, seq_drops))
+                    else:
+                        if prev_seq is not None:
+                            seq_drops += (seq - prev_seq - 1) & 0xFF
+                        prev_seq = seq
+                        out.write(
+                            "%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n"
+                            % (t, seq, m, fl & 1, (fl >> 1) & 1, f, pk, th, fault, bad_crc, seq_drops)
+                        )
+                        ok_pkts += 1
+                wrote += 1
+            if wrote:
+                out.flush()
+    finally:
+        out.close()
+        ser.close()
+        print("recorder summary: ok=%d bad_crc=%d seq_drops=%d" % (ok_pkts, bad_crc, seq_drops))
 
 
 if __name__ == "__main__":

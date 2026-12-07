@@ -396,6 +396,7 @@ module top_m3 #(
   wire [21:0] addr;
   wire [31:0] wr_data, rd_data;
   wire [3:0] data_mask;
+  wire vin_fifo_full, vout_fifo_empty;
 
   Video_Frame_Buffer_Top u_vfb (
       .I_rst_n(init_calib),
@@ -406,13 +407,13 @@ module top_m3 #(
       .I_vin0_vs_n(vfb_vs_n),
       .I_vin0_de(fb_wde),
       .I_vin0_data(fb_wdata),
-      .O_vin0_fifo_full(),
+      .O_vin0_fifo_full(vin_fifo_full),
       .I_vout0_clk(pix_clk),
       .I_vout0_vs_n(~syn_vs),
       .I_vout0_de(syn_re),
       .O_vout0_den(fb_de),
       .O_vout0_data(fb_data),
-      .O_vout0_fifo_empty(),
+      .O_vout0_fifo_empty(vout_fifo_empty),
       .O_cmd(cmd),
       .O_cmd_en(cmd_en),
       .O_addr(addr),
@@ -707,22 +708,69 @@ module top_m3 #(
       .O_tmds_data_p(O_tmds_data_p),
       .O_tmds_data_n(O_tmds_data_n));
 
-  // ---------------- A3: one status packet per frame out of the UART ----------------
-  // Six bytes at 115200-8N1: 0xA5, {mode,freeze,split}, the measured fps as a BCD byte, the
-  // histogram's peak bin, B1's mean-luma threshold, and the running XOR of the five before it.
-  // Six bytes is sixty bit-times = 521us, which is 3.1% of a 16.6ms frame, so one packet per frame
-  // needs no queue - if the transmitter is still busy the frame is dropped, and a host that sees a
-  // gap knows it saw a gap.
-  // There is no packet buffer on purpose: a 3-bit index picks the byte out of the live registers at
-  // each byte boundary and the checksum is accumulated as the bytes go out.  48 bits of holding
-  // register costs about as much as everything else in this block, and none of these values can
-  // move while a packet is on the wire - fps is latched once a second, the mode and the two flags
-  // only move on a key press.
-  // The peak bin and the mean live on the camera clock.  hist_eq flips its toggle on the walk's last
-  // clock and then holds both still for the rest of the frame, so a capture taken two clocks after
-  // the toggle reaches a settled value; if the toggle and the frame start land inside each other's
-  // sync window the bytes carry the previous walk's readings, which are stale by one frame but never
-  // half written.
+  // ---------------- V2 Telemetry: VFB/PLL fault capture + 8-byte CRC-8 UART ----------------
+  // Toggle-CDC pulse capture for single-cycle VFB write-full and active-read-empty events,
+  // plus PLL lock and HyperRAM calibration status, reported per frame with 8-bit sequence
+  // counter and CRC-8/SMBus checksum (8 bytes @ 115200-8N1 = 693us, 4.2% of 16.6ms frame).
+  reg vin_ovf_tog;
+  always @(posedge vfb_vin_clk or negedge cam_rst_n) begin
+    if (!cam_rst_n) vin_ovf_tog <= 1'b0;
+    else if (vin_fifo_full) vin_ovf_tog <= ~vin_ovf_tog;
+  end
+
+  reg vout_udf_tog;
+  always @(posedge pix_clk or negedge pix_rst_n) begin
+    if (!pix_rst_n) vout_udf_tog <= 1'b0;
+    else if (vout_fifo_empty && syn_re) vout_udf_tog <= ~vout_udf_tog;
+  end
+
+  reg [2:0] vo_s, vu_s;
+  reg ml_d1, ml_d2, ic_d1, ic_d2;
+  reg pll_armed;
+  reg f_vin_ovf, f_vout_udf, f_pll_unlock;
+  reg [7:0] fault_snap, seq_cnt, seq_snap;
+
+  wire vin_ovf_evt    = vo_s[2] ^ vo_s[1];
+  wire vout_udf_evt   = vu_s[2] ^ vu_s[1];
+  wire pll_unlock_evt = pll_armed && (!tmds_lock_f || !ml_d2);
+
+  always @(posedge I_clk or negedge ctrl_rst_n) begin
+    if (!ctrl_rst_n) begin
+      vo_s <= 3'd0;
+      vu_s <= 3'd0;
+      ml_d1 <= 1'b0;
+      ml_d2 <= 1'b0;
+      ic_d1 <= 1'b0;
+      ic_d2 <= 1'b0;
+      pll_armed <= 1'b0;
+      f_vin_ovf <= 1'b0;
+      f_vout_udf <= 1'b0;
+      f_pll_unlock <= 1'b0;
+      fault_snap <= 8'd0;
+      seq_cnt <= 8'd0;
+    end else begin
+      vo_s <= {vo_s[1:0], vin_ovf_tog};
+      vu_s <= {vu_s[1:0], vout_udf_tog};
+      ml_d1 <= mem_lock;
+      ml_d2 <= ml_d1;
+      ic_d1 <= init_calib;
+      ic_d2 <= ic_d1;
+      if (tmds_lock_f && ml_d2) pll_armed <= 1'b1;
+
+      if (vs_edge) begin
+        seq_cnt <= seq_cnt + 8'd1;
+        fault_snap <= {3'b000, ~ic_d2, cfg_err, f_pll_unlock, f_vout_udf, f_vin_ovf};
+        f_vin_ovf <= vin_ovf_evt;
+        f_vout_udf <= vout_udf_evt;
+        f_pll_unlock <= pll_unlock_evt;
+      end else begin
+        if (vin_ovf_evt)    f_vin_ovf    <= 1'b1;
+        if (vout_udf_evt)   f_vout_udf   <= 1'b1;
+        if (pll_unlock_evt) f_pll_unlock <= 1'b1;
+      end
+    end
+  end
+
   reg [1:0] pk_s;
   reg [7:0] pk_i, thr_i;
   wire pk_edge = pk_s[0] & ~pk_s[1];
@@ -741,28 +789,37 @@ module top_m3 #(
     end
   end
 
-  localparam [2:0] PK_IDLE = 3'd0,  // a packet is never queued, so the index only names the byte
-                   PK_SYNC = 3'd1, PK_FLAG = 3'd2, PK_FPS = 3'd3, PK_PEAK = 3'd4, PK_THR = 3'd5,
-                   PK_SUM = 3'd6;
-  reg [2:0] bidx;
-  reg [7:0] xacc;
+  localparam [3:0] PK_IDLE  = 4'd0,
+                   PK_SYNC  = 4'd1, PK_FLAG = 4'd2, PK_FPS   = 4'd3, PK_PEAK = 4'd4,
+                   PK_THR   = 4'd5, PK_FAULT = 4'd6, PK_SEQ  = 4'd7, PK_CRC  = 4'd8;
+  reg [3:0] bidx;
+  reg [7:0] crc_acc;
+  wire [7:0] crc_next;
   reg ut_start, busyd;
   wire ut_busy;
   reg [7:0] ut_byte;
   always @(*)
   case (bidx)
-    PK_SYNC:  ut_byte = 8'hA5;
+    PK_SYNC:  ut_byte = 8'h5A;
     PK_FLAG:  ut_byte = {op_mode, 2'b00, split, freeze};
     PK_FPS:   ut_byte = fps_disp;
     PK_PEAK:  ut_byte = pk_i;
     PK_THR:   ut_byte = thr_i;
-    default:  ut_byte = xacc;
+    PK_FAULT: ut_byte = fault_snap;
+    PK_SEQ:   ut_byte = seq_snap;
+    default:  ut_byte = crc_acc;
   endcase
+
+  crc8 u_crc8 (
+      .crc_in(crc_acc),
+      .data_in(ut_byte),
+      .crc_out(crc_next));
 
   always @(posedge I_clk or negedge ctrl_rst_n) begin
     if (!ctrl_rst_n) begin
       bidx <= PK_IDLE;
-      xacc <= 8'd0;
+      crc_acc <= 8'd0;
+      seq_snap <= 8'd0;
       ut_start <= 1'b0;
       busyd <= 1'b0;
     end else begin
@@ -770,14 +827,14 @@ module top_m3 #(
       busyd <= ut_busy;
       if ((bidx == PK_IDLE) && vs_edge && !ut_busy) begin
         bidx <= PK_SYNC;
-        xacc <= 8'd0;
+        crc_acc <= 8'd0;
+        seq_snap <= seq_cnt;
         ut_start <= 1'b1;
       end else if ((bidx != PK_IDLE) && busyd && !ut_busy) begin
-        // The byte just finished.  bidx still names it, so ut_byte is the one that went out.
-        if (bidx == PK_SUM) bidx <= PK_IDLE;
+        if (bidx == PK_CRC) bidx <= PK_IDLE;
         else begin
-          xacc <= xacc ^ ut_byte;
-          bidx <= bidx + 3'd1;
+          crc_acc <= crc_next;
+          bidx <= bidx + 4'd1;
           ut_start <= 1'b1;
         end
       end
