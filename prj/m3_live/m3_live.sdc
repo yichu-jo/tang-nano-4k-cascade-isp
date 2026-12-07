@@ -24,7 +24,7 @@ create_clock -name pix_clk -period 29.63 -waveform {0 14.815} [get_nets {pix_clk
 
 // The sensor clock is asynchronous to everything the FPGA PLLs generate, and the only
 // signals crossing are the DVP stream into the frame-buffer input FIFO.
-set_clock_groups -asynchronous -group [get_clocks {I_clk serial_clk pix_clk}] -group [get_clocks {PIXCLK}]
+set_clock_groups -asynchronous -group [get_clocks {I_clk}] -group [get_clocks {serial_clk pix_clk}] -group [get_clocks {PIXCLK}]
 
 // The HyperRAM subsystem is a third domain, and every crossing into it is a synchronizer the
 // vendor put there on purpose: `u_hpram_sync/cs_memsync` (the name says what it is) for the
@@ -62,5 +62,5 @@ set_clock_groups -exclusive -group [get_clocks {mem_gclk mem_fclk mem_hclk}] -gr
 // single-cycle - o_data and the strobe shift on every clock - and stage B's own hop, although it
 // could claim the same two cycles, is not given them: nothing there fails at one period, and an
 // exception nobody needs is one nobody audits.
-set_multicycle_path -setup -end 2 -from [get_regs {u_win/ta_* u_win/tb_* u_win/tc_* u_win/ba_* u_win/bb_* u_win/bc_* u_win/c0_* u_win/c1_*}] -to [get_regs {u_win/a_*}]
-set_multicycle_path -hold -start 1 -from [get_regs {u_win/ta_* u_win/tb_* u_win/tc_* u_win/ba_* u_win/bb_* u_win/bc_* u_win/c0_* u_win/c1_*}] -to [get_regs {u_win/a_*}]
+set_multicycle_path -setup -end 2 -from [get_regs {u_win/ta_* u_win/tb_* u_win/tc_* u_win/ba_* u_win/bb_* u_win/bc_* u_win/c0_* u_win/c1_* u_eq/o_thr_*}] -to [get_regs {u_win/a_*}]
+set_multicycle_path -hold -start 1 -from [get_regs {u_win/ta_* u_win/tb_* u_win/tc_* u_win/ba_* u_win/bb_* u_win/bc_* u_win/c0_* u_win/c1_* u_eq/o_thr_*}] -to [get_regs {u_win/a_*}]

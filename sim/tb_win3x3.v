@@ -7,20 +7,24 @@ module tb_win3x3;
   reg rst_n = 0;
   reg [3:0] mode = 4'd5;
   reg split = 1'b0;
+  reg [7:0] thr = 8'h80;
   reg [15:0] i_data = 16'd0;
   reg i_de = 1'b0;
   reg i_href = 1'b0;
   reg i_vsync = 1'b0;
+  wire [7:0] y_shared;
   wire [15:0] o_data;
   wire o_de;
 
-  win3x3 #(.THRESH(8'h80)) dut (
+  rgb2gray u_gray (.i_data(i_data), .o_y(y_shared));
+
+  win3x3 dut (
     .clk(clk), .rst_n(rst_n), .mode(mode), .split(split),
-    .i_data(i_data), .i_de(i_de), .i_href(i_href), .i_vsync(i_vsync),
+    .i_thr(thr), .i_y(y_shared), .i_de(i_de), .i_href(i_href), .i_vsync(i_vsync),
     .o_data(o_data), .o_de(o_de)
   );
 
-  integer m_arg = 5, sp_arg = 0, lines_arg = 24;
+  integer m_arg = 5, sp_arg = 0, thr_arg = 128, lines_arg = 24;
   reg [1023:0] in_path, out_path;
   integer fd_in, fd_out, r, idx;
   reg [15:0] frame_mem [0:640*64-1];
@@ -29,6 +33,10 @@ module tb_win3x3;
 
   always @(posedge clk) begin
     if (rst_n && o_de) begin
+      if (^o_data === 1'bx) begin
+        $display("FAIL: X-propagation detected on o_data at output word %0d", out_cnt);
+        $fatal(1);
+      end
       $fwrite(fd_out, "%04x\n", o_data);
       out_cnt = out_cnt + 1;
     end
@@ -37,20 +45,16 @@ module tb_win3x3;
   initial begin
     if (!$value$plusargs("MODE=%d", m_arg))     m_arg = 5;
     if (!$value$plusargs("SPLIT=%d", sp_arg))   sp_arg = 0;
+    if (!$value$plusargs("THR=%d", thr_arg))    thr_arg = 128;
     if (!$value$plusargs("LINES=%d", lines_arg)) lines_arg = 24;
     if (!$value$plusargs("IN_HEX=%s", in_path))  in_path  = "sim/build/win3x3_in.hex";
     if (!$value$plusargs("OUT_HEX=%s", out_path)) out_path = "sim/build/win3x3_out.hex";
 
     mode  = m_arg[3:0];
     split = sp_arg[0];
+    thr   = thr_arg[7:0];
 
-    // Note for M2: win3x3 BSRAM line buffers have no reset; in simulation
-    // uninitialized arrays start as X and poison gx_avg/gy_avg on lines 0..1.
-    for (idx = 0; idx < 1024; idx = idx + 1) begin
-      dut.buf0[idx] = 8'd0;
-      dut.buf1[idx] = 8'd0;
-      dut.buf2[idx] = 8'd0;
-    end
+    // No BSRAM pre-initialization: M2 RTL must remain 100% X-clean from power-up.
 
     fd_in = $fopen(in_path, "r");
     if (fd_in == 0) begin
@@ -110,7 +114,7 @@ module tb_win3x3;
       $display("FAIL: tb_win3x3 out_cnt=%0d != expected %0d", out_cnt, total_words);
       $fatal(1);
     end
-    $display("PASS: tb_win3x3 mode=%0d split=%0d lines=%0d words=%0d", mode, split, lines_arg, out_cnt);
+    $display("PASS: tb_win3x3 mode=%0d split=%0d thr=%0d lines=%0d words=%0d (X-clean)", mode, split, thr, lines_arg, out_cnt);
     $finish;
   end
 endmodule

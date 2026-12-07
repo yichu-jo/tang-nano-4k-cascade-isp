@@ -40,7 +40,10 @@ module top_m3 #(
 );
 
   // ---------------- status / clocks ----------------
-  wire sys_resetn;
+  wire ctrl_rst_n;   // I_clk domain: decoupled from PLL locks so mode/SCCB never reset on lock glitch
+  wire cam_rst_n;    // vfb_vin_clk (PIXCLK) domain
+  wire pix_rst_n;    // pix_clk (display) domain
+  wire hdmi_arst_n;  // ctrl_rst_n & glitch-filtered tmds_lock_f
   wire serial_clk;  // 168.75MHz TMDS serial
   wire pix_clk;  // 33.75MHz pixel clock for the 800x480 read side
   wire xclk_cam;  // 21.09375MHz camera master clock
@@ -49,7 +52,6 @@ module top_m3 #(
   wire mem_lock;
   wire dma_clk;
   wire init_calib;
-  wire hdmi_rst_n;
 
   assign XCLK = xclk_cam;
 
@@ -80,7 +82,7 @@ module top_m3 #(
 
   key_ctrl #(.MODE_MAX(4'd15)) u_key (
       .clk(I_clk),
-      .rst_n(sys_resetn),
+      .rst_n(ctrl_rst_n),
       .key(key),
       .mode(op_mode),
       .freeze(freeze),
@@ -92,8 +94,8 @@ module top_m3 #(
   // whole second.  Counting straight into BCD costs a dozen cells and saves a
   // binary-to-BCD converter in front of the display.
   reg vs_sync1, vs_sync2;
-  always @(posedge I_clk or negedge sys_resetn) begin
-    if (!sys_resetn) begin
+  always @(posedge I_clk or negedge ctrl_rst_n) begin
+    if (!ctrl_rst_n) begin
       vs_sync1 <= 1'b0;
       vs_sync2 <= 1'b0;
     end else begin
@@ -112,8 +114,8 @@ module top_m3 #(
   reg [7:0] fps_bcd, fps_disp;
   wire sec_end = (sec_cnt == SEC_TICKS);
 
-  always @(posedge I_clk or negedge sys_resetn) begin
-    if (!sys_resetn) begin
+  always @(posedge I_clk or negedge ctrl_rst_n) begin
+    if (!ctrl_rst_n) begin
       sec_cnt <= 25'd0;
       fps_bcd <= 8'd0;
       fps_disp <= 8'd0;
@@ -171,7 +173,7 @@ module top_m3 #(
       .CLK_FREQ(27_000_000),
       .SCL_FREQ(250_000)) u_sccb (
       .clk(I_clk),
-      .rst_n(sys_resetn),
+      .rst_n(ctrl_rst_n),
       .scl(SCL),
       .sda(SDA),
       .cfg_done(cfg_done),
@@ -205,8 +207,8 @@ module top_m3 #(
   reg mf_second;
   assign mf_req = mf_pending;  // held until the ack: the controller only listens when it is idle
 
-  always @(posedge I_clk or negedge sys_resetn) begin
-    if (!sys_resetn) begin
+  always @(posedge I_clk or negedge ctrl_rst_n) begin
+    if (!ctrl_rst_n) begin
       mf_addr <= 16'h3820;
       mf_wdata <= 8'h41;
       mf_cur <= 2'b00;
@@ -238,7 +240,7 @@ module top_m3 #(
           .BYTE_SWAP(BYTE_SWAP),
           .RB_SWAP(RB_SWAP)) u_dvp (
           .pclk(PIXCLK),
-          .rst_n(sys_resetn),
+          .rst_n(cam_rst_n),
           .href(HREF),
           .vsync(VSYNC),
           .d(PIXDATA[9:2]),
@@ -254,7 +256,7 @@ module top_m3 #(
       wire [7:0] tp_r, tp_g, tp_b;
       testpattern u_tp (
           .I_pxl_clk(I_clk),
-          .I_rst_n(sys_resetn),
+          .I_rst_n(ctrl_rst_n),
           .I_mode(3'd000),
           .I_single_r(8'd0),
           .I_single_g(8'd0),
@@ -286,8 +288,8 @@ module top_m3 #(
       reg [3:0] frames;
       reg tp_stream;
       assign stream_ok = tp_stream;
-      always @(posedge I_clk or negedge sys_resetn) begin
-        if (!sys_resetn) begin
+      always @(posedge I_clk or negedge ctrl_rst_n) begin
+        if (!ctrl_rst_n) begin
           vs_d <= 1'b0;
           frames <= 4'd0;
           tp_stream <= 1'b0;
@@ -311,28 +313,53 @@ module top_m3 #(
   wire [15:0] pp_data, win_data, eq_data;
   wire pp_de, eq_de, win_de;
 
+  // Unified CDC for quasi-static control buses into the vfb_vin_clk domain, and one shared
+  // BT.601 luminance converter feeding pre_pixel, win3x3, and hist_eq.
+  reg [3:0] mode_cam_d1, mode_cam;
+  reg split_cam_d1, split_cam;
+  always @(posedge vfb_vin_clk or negedge cam_rst_n) begin
+    if (!cam_rst_n) begin
+      mode_cam_d1 <= 4'd0;
+      mode_cam <= 4'd0;
+      split_cam_d1 <= 1'b0;
+      split_cam <= 1'b0;
+    end else begin
+      mode_cam_d1 <= op_mode;
+      mode_cam <= mode_cam_d1;
+      split_cam_d1 <= split;
+      split_cam <= split_cam_d1;
+    end
+  end
+
+  wire [7:0] vfb_y;
+  rgb2gray u_y (
+      .i_data(vfb_data),
+      .o_y(vfb_y));
+
   // Modes 13..15 are sensor-side, so the panel shows the untouched picture: pre_pixel's case
-  // default is a pass-through, which is exactly what 13/14/15 want, so op_mode goes in as is.
-  // B1: the binary mode's threshold comes from the histogram's own walk.  Both blocks are clocked by
-  // vfb_vin_clk and the value only moves inside the vertical blank, so this is a wire, not a crossing.
+  // default is a pass-through, which is exactly what 13/14/15 want, so mode_cam goes in as is.
+  // B1: the binary mode's threshold (and 08/09 morphology) comes from the histogram's own walk.
+  // Both blocks are clocked by vfb_vin_clk and the value only moves inside the vertical blank.
   wire [7:0] thr_now;
 
   pre_pixel u_pp (
       .clk(vfb_vin_clk),
-      .rst_n(sys_resetn),
-      .mode(op_mode),
+      .rst_n(cam_rst_n),
+      .mode(mode_cam),
       .i_thr(thr_now),
       .i_data(vfb_data),
+      .i_y(vfb_y),
       .i_de(vfb_de),
       .o_data(pp_data),
       .o_de(pp_de));
 
   win3x3 u_win (
       .clk(vfb_vin_clk),
-      .rst_n(sys_resetn),
-      .mode(op_mode),
-      .split(split),
-      .i_data(vfb_data),
+      .rst_n(cam_rst_n),
+      .mode(mode_cam),
+      .split(split_cam),
+      .i_thr(thr_now),
+      .i_y(vfb_y),
       .i_de(vfb_de),
       .i_href(line_href),
       .i_vsync(frame_vsync),
@@ -344,9 +371,9 @@ module top_m3 #(
 
   hist_eq u_eq (
       .clk(vfb_vin_clk),
-      .rst_n(sys_resetn),
-      .mode(op_mode),
-      .i_data(vfb_data),
+      .rst_n(cam_rst_n),
+      .mode(mode_cam),
+      .i_y(vfb_y),
       .i_de(vfb_de),
       .i_vsync(frame_vsync),
       .o_data(eq_data),
@@ -355,8 +382,8 @@ module top_m3 #(
       .o_pk_tog(pk_tog),
       .o_thr(thr_now));
 
-  wire fb_is_eq = (op_mode >= 4'd10) && (op_mode <= 4'd11);
-  wire fb_is_win = (op_mode >= 4'd5) && (op_mode <= 4'd9);
+  wire fb_is_eq = (mode_cam >= 4'd10) && (mode_cam <= 4'd11);
+  wire fb_is_win = (mode_cam >= 4'd5) && (mode_cam <= 4'd9);
   wire [15:0] fb_wdata = fb_is_eq ? eq_data : (fb_is_win ? win_data : pp_data);
   // Every source has to bring its own strobe.  Sharing pp_de was harmless while win3x3 was one
   // combinational shell, but the operator arithmetic is pipelined now and pp_de strobed a word
@@ -399,7 +426,7 @@ module top_m3 #(
       .clk(I_clk),
       .memory_clk(memory_clk),
       .pll_lock(mem_lock),
-      .rst_n(sys_resetn),
+      .rst_n(ctrl_rst_n),
       .O_hpram_ck(O_hpram_ck),
       .O_hpram_ck_n(O_hpram_ck_n),
       .IO_hpram_rwds(IO_hpram_rwds),
@@ -424,7 +451,7 @@ module top_m3 #(
   // ---------------- read side: 800x480@60, image placed top-left ----------------
   syn_gen u_syn (
       .I_pxl_clk(pix_clk),
-      .I_rst_n(hdmi_rst_n),
+      .I_rst_n(pix_rst_n),
       .I_h_total(16'd1050),
       .I_h_sync(16'd40),
       .I_h_bporch(16'd88),
@@ -445,8 +472,8 @@ module top_m3 #(
   localparam N = 2;  // the frame-buffer output lags its read enable by 2 clocks
   reg [N - 1:0] hs_dn, vs_dn, de_dn;
 
-  always @(posedge pix_clk or negedge hdmi_rst_n) begin
-    if (!hdmi_rst_n) begin
+  always @(posedge pix_clk or negedge pix_rst_n) begin
+    if (!pix_rst_n) begin
       hs_dn <= {N{1'b1}};
       vs_dn <= {N{1'b1}};
       de_dn <= {N{1'b0}};
@@ -466,8 +493,8 @@ module top_m3 #(
   reg [8:0] prog_d1, prog;
   reg [7:0] fps_d1, fps_q;
 
-  always @(posedge pix_clk or negedge hdmi_rst_n) begin
-    if (!hdmi_rst_n) begin
+  always @(posedge pix_clk or negedge pix_rst_n) begin
+    if (!pix_rst_n) begin
       stat_d1 <= 6'd0;
       stat <= 6'd0;
       prog_d1 <= 9'd0;
@@ -491,8 +518,8 @@ module top_m3 #(
   reg [9:0] osd_x, osd_y;
   reg de_d, vs_d;
 
-  always @(posedge pix_clk or negedge hdmi_rst_n) begin
-    if (!hdmi_rst_n) begin
+  always @(posedge pix_clk or negedge pix_rst_n) begin
+    if (!pix_rst_n) begin
       osd_x <= 10'd0;
       osd_y <= 10'd0;
       de_d <= 1'b0;
@@ -531,8 +558,8 @@ module top_m3 #(
   reg [3:0] mode_d1, mode_q;
   reg fz_d1, fz_q;
   reg sp_d1, sp_q;
-  always @(posedge pix_clk or negedge hdmi_rst_n) begin
-    if (!hdmi_rst_n) begin
+  always @(posedge pix_clk or negedge pix_rst_n) begin
+    if (!pix_rst_n) begin
       mode_d1 <= 4'd0;
       mode_q <= 4'd0;
       fz_d1 <= 1'b0;
@@ -589,8 +616,8 @@ module top_m3 #(
   // The test lives here rather than in key_ctrl because a measured build with it in the 27 MHz
   // domain came back with three violated endpoints on the vendor HyperRAM path.
   wire sp_shown = sp_v && (mode_q >= 4'd5) && (mode_q <= 4'd9);
-  always @(posedge pix_clk or negedge hdmi_rst_n) begin
-    if (!hdmi_rst_n) begin
+  always @(posedge pix_clk or negedge pix_rst_n) begin
+    if (!pix_rst_n) begin
       blk_v <= 1'b0;
       bar_v <= 1'b0;
       dig_v <= 1'b0;
@@ -632,10 +659,33 @@ module top_m3 #(
       .lock(tmds_lock),
       .clkin(I_clk));
 
-  assign hdmi_rst_n = sys_resetn & tmds_lock;
+  // Glitch-filter tmds_lock in I_clk domain with 4-bit hysteresis so brief <16-cycle PLL lock
+  // drops only gate display after sustained unlock and never reset op_mode or u_sccb.
+  reg tl_d1, tl_d2, tmds_lock_f;
+  reg [3:0] tl_cnt;
+  always @(posedge I_clk or negedge ctrl_rst_n) begin
+    if (!ctrl_rst_n) begin
+      tl_d1 <= 1'b0;
+      tl_d2 <= 1'b0;
+      tl_cnt <= 4'd0;
+      tmds_lock_f <= 1'b0;
+    end else begin
+      tl_d1 <= tmds_lock;
+      tl_d2 <= tl_d1;
+      if (tl_d2) begin
+        if (tl_cnt != 4'hF) tl_cnt <= tl_cnt + 4'd1;
+        else tmds_lock_f <= 1'b1;
+      end else begin
+        if (tl_cnt != 4'd0) tl_cnt <= tl_cnt - 4'd1;
+        else tmds_lock_f <= 1'b0;
+      end
+    end
+  end
+
+  assign hdmi_arst_n = ctrl_rst_n & tmds_lock_f;
 
   CLKDIV u_clkdiv (
-      .RESETN(hdmi_rst_n),
+      .RESETN(hdmi_arst_n),
       .HCLKIN(serial_clk),
       .CLKOUT(pix_clk),
       .CALIB(1'b1));
@@ -643,7 +693,7 @@ module top_m3 #(
   defparam u_clkdiv.GSREN = "false";
 
   DVI_TX_Top u_dvi (
-      .I_rst_n(hdmi_rst_n),
+      .I_rst_n(hdmi_arst_n),
       .I_serial_clk(serial_clk),
       .I_rgb_clk(pix_clk),
       .I_rgb_vs(vs_dn[N - 1]),
@@ -677,8 +727,8 @@ module top_m3 #(
   reg [7:0] pk_i, thr_i;
   wire pk_edge = pk_s[0] & ~pk_s[1];
 
-  always @(posedge I_clk or negedge sys_resetn) begin
-    if (!sys_resetn) begin
+  always @(posedge I_clk or negedge ctrl_rst_n) begin
+    if (!ctrl_rst_n) begin
       pk_s <= 2'b00;
       pk_i <= 8'd0;
       thr_i <= 8'h80;
@@ -709,8 +759,8 @@ module top_m3 #(
     default:  ut_byte = xacc;
   endcase
 
-  always @(posedge I_clk or negedge sys_resetn) begin
-    if (!sys_resetn) begin
+  always @(posedge I_clk or negedge ctrl_rst_n) begin
+    if (!ctrl_rst_n) begin
       bidx <= PK_IDLE;
       xacc <= 8'd0;
       ut_start <= 1'b0;
@@ -738,7 +788,7 @@ module top_m3 #(
       .CLK_HZ(32'd27_000_000),
       .BAUD(32'd115_200)) u_ut (
       .clk(I_clk),
-      .rst_n(sys_resetn),
+      .rst_n(ctrl_rst_n),
       .start(ut_start),
       .data(ut_byte),
       .txd(O_uart_tx),
@@ -754,26 +804,20 @@ module top_m3 #(
   // every 1.00s.
   assign O_led = stream_ok ? ~sec_cnt[24] : 1'b1;
 
-  Reset_Sync u_reset_sync (
+  // Per-domain reset synchronizers (async assert, sync deassert)
+  rst_sync #(.STAGES(4)) u_rst_ctrl (
       .clk(I_clk),
-      .ext_reset(I_rst_n & tmds_lock & mem_lock),
-      .resetn(sys_resetn));
+      .arst_n(I_rst_n),
+      .rst_n(ctrl_rst_n));
 
-endmodule
+  rst_sync #(.STAGES(2)) u_rst_cam (
+      .clk(vfb_vin_clk),
+      .arst_n(ctrl_rst_n),
+      .rst_n(cam_rst_n));
 
-module Reset_Sync (
-    input wire clk,
-    input wire ext_reset,
-    output wire resetn
-);
-
-  reg [3:0] reset_cnt = 4'b0;
-
-  always @(posedge clk or negedge ext_reset) begin
-    if (!ext_reset) reset_cnt <= 4'b0;
-    else reset_cnt <= reset_cnt + !resetn;
-  end
-
-  assign resetn = &reset_cnt;
+  rst_sync #(.STAGES(2)) u_rst_pix (
+      .clk(pix_clk),
+      .arst_n(hdmi_arst_n),
+      .rst_n(pix_rst_n));
 
 endmodule

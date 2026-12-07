@@ -19,39 +19,17 @@ module pre_pixel (
     input wire clk,  // the frame-buffer input clock (camera PIXCLK, or I_clk for the test pattern)
     input wire rst_n,
 
-    input wire [3:0] mode,  // operator select, free-running with respect to clk
+    input wire [3:0] mode,  // synchronized to clk at top level
     input wire [7:0] i_thr,  // B1: this frame's mean luma, stable outside the vertical blank
     input wire [15:0] i_data,  // RGB565 word
+    input wire [7:0] i_y,  // shared BT.601 luminance from rgb2gray
     input wire i_de,  // one-cycle strobe per word
 
     output reg [15:0] o_data,
     output reg o_de
 );
 
-  // The mode only changes on a keypress, so it is quasi-static: two flops are enough to let
-  // the pixel pipeline settle on a valid value before it is used.
-  reg [3:0] mode_d1, m;
-  always @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
-      mode_d1 <= 4'd0;
-      m <= 4'd0;
-    end else begin
-      mode_d1 <= mode;
-      m <= mode_d1;
-    end
-  end
-
-  wire [4:0] r5 = i_data[15:11];
-  wire [5:0] g6 = i_data[10:5];
-  wire [4:0] b5 = i_data[4:0];
-
-  // Replicate the leading bits so every channel is 8 bit before the BT.601 weighted sum.
-  wire [7:0] r8 = {r5, r5[4:2]};
-  wire [7:0] g8 = {g6, g6[5:4]};
-  wire [7:0] b8 = {b5, b5[4:2]};
-
-  wire [15:0] ysum = r8 * 8'd77 + g8 * 8'd150 + b8 * 8'd29;  // 3 of the 16 spare multipliers
-  wire [7:0] y = ysum[15:8];
+  wire [7:0] y = i_y;
 
   wire bin = (y >= i_thr);
   wire [4:0] bin5 = {5{bin}};
@@ -74,7 +52,7 @@ module pre_pixel (
 
   reg [15:0] sel;
   always @(*) begin
-    case (m)
+    case (mode)
       4'd1: sel = {y[7:3], y[7:2], y[7:3]};  // each channel takes y's top bits, left aligned
       4'd2: sel = {bin5, bin6, bin5};
       4'd3: sel = ~i_data;

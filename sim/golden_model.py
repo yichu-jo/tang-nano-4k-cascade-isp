@@ -223,7 +223,7 @@ def win3x3_golden(
         href_d1_n, href_d2_n = i_href, href_d1
         vs_d1_n, vs_d2_n = i_vsync, vs_d1
 
-        raddr = (xc + 1) & 0x3FF
+        raddr = (xc + 1) if xc < 639 else 0
         q_next = [int(buf[0, raddr]), int(buf[1, raddr]), int(buf[2, raddr])]
 
         if frame_done:
@@ -241,14 +241,20 @@ def win3x3_golden(
         if i_de and xc < 640:
             buf[phase, xc] = y_use
 
+        if frame_done or line_done:
+            c1 = c0 = 0
+            tc = tb = ta = 0
+            bc = bb = ba = 0
+
         if i_de:
             a_ctr_old = a_ctr
             a_val_old = a_val
             sl0_old = sl0
 
-            c1, c0 = c0, y_use
-            tc, tb, ta = tb, ta, tap_top
-            bc, bb, ba = bb, ba, tap_bot
+            if not (frame_done or line_done):
+                c1, c0 = c0, y_use
+                tc, tb, ta = tb, ta, tap_top
+                bc, bb, ba = bb, ba, tap_bot
 
             a_s9 = r0 + r1 + r2
             a_corner = g_corner
@@ -260,8 +266,9 @@ def win3x3_golden(
             a_val = win_valid
             sl0 = 1 if (split and xc <= 320) else 0
 
-            gx_avg = _s20(gx_avg + gxs)
-            gy_avg = _s20(gy_avg + gys)
+            if a_val_old:
+                gx_avg = _s20(gx_avg + gxs)
+                gy_avg = _s20(gy_avg + gys)
 
             b_box_r, b_gauss_r, b_max9_r, b_min9_r = box, gauss, max9, min9
             b_ctr = a_ctr_old

@@ -113,7 +113,11 @@ def test_pre_pixel() -> None:
 
     out = run_sim(
         "tb_pre_pixel",
-        [SIM_DIR / "tb_pre_pixel.v", RTL_ROOT / "proc" / "pre_pixel.v"],
+        [
+            SIM_DIR / "tb_pre_pixel.v",
+            RTL_ROOT / "proc" / "rgb2gray.v",
+            RTL_ROOT / "proc" / "pre_pixel.v",
+        ],
         plusargs=[f"+IN_HEX={in_hex.as_posix()}", f"+OUT_HEX={out_hex.as_posix()}"],
     )
     assert "PASS: tb_pre_pixel" in out
@@ -127,18 +131,20 @@ def test_win3x3_all_modes_and_split() -> None:
     scene_b = _make_lowlight_banded_scene(height=48, width=640)
 
     cases = [
-        ("m5_s0", 5, 0, scene_a),
-        ("m5_s1", 5, 1, scene_a),
-        ("m6_s0", 6, 0, scene_a),
-        ("m7_s0", 7, 0, scene_a),
-        ("m7_s1", 7, 1, scene_a),
-        ("m7_lowlight", 7, 0, scene_b),
-        ("m8_s0", 8, 0, scene_a),
-        ("m9_s0", 9, 0, scene_a),
-        ("m9_s1", 9, 1, scene_a),
+        ("m5_s0", 5, 0, 128, scene_a),
+        ("m5_s1", 5, 1, 128, scene_a),
+        ("m6_s0", 6, 0, 128, scene_a),
+        ("m7_s0", 7, 0, 128, scene_a),
+        ("m7_s1", 7, 1, 128, scene_a),
+        ("m7_lowlight", 7, 0, 128, scene_b),
+        ("m8_s0", 8, 0, 128, scene_a),
+        ("m8_thr64", 8, 0, 64, scene_a),
+        ("m9_s0", 9, 0, 128, scene_a),
+        ("m9_s1", 9, 1, 128, scene_a),
+        ("m9_thr192", 9, 0, 192, scene_a),
     ]
 
-    for tag, mode, split, frame in cases:
+    for tag, mode, split, thr, frame in cases:
         lines = frame.shape[0]
         in_hex = BUILD_DIR / f"win_{tag}_in.hex"
         out_hex = BUILD_DIR / f"win_{tag}_out.hex"
@@ -146,10 +152,15 @@ def test_win3x3_all_modes_and_split() -> None:
 
         out = run_sim(
             "tb_win3x3",
-            [SIM_DIR / "tb_win3x3.v", RTL_ROOT / "proc" / "win3x3.v"],
+            [
+                SIM_DIR / "tb_win3x3.v",
+                RTL_ROOT / "proc" / "rgb2gray.v",
+                RTL_ROOT / "proc" / "win3x3.v",
+            ],
             plusargs=[
                 f"+MODE={mode}",
                 f"+SPLIT={split}",
+                f"+THR={thr}",
                 f"+LINES={lines}",
                 f"+IN_HEX={in_hex.as_posix()}",
                 f"+OUT_HEX={out_hex.as_posix()}",
@@ -158,7 +169,7 @@ def test_win3x3_all_modes_and_split() -> None:
         assert "PASS: tb_win3x3" in out
 
         actual = _read_hex(out_hex, (lines, 640))
-        expected = win3x3_golden(mode, split, frame)
+        expected = win3x3_golden(mode, split, frame, thresh=thr)
         np.testing.assert_array_equal(
             actual,
             expected,
@@ -188,7 +199,11 @@ def test_hist_eq_walk_and_modes() -> None:
 
         out = run_sim(
             "tb_hist_eq",
-            [SIM_DIR / "tb_hist_eq.v", RTL_ROOT / "proc" / "hist_eq.v"],
+            [
+                SIM_DIR / "tb_hist_eq.v",
+                RTL_ROOT / "proc" / "rgb2gray.v",
+                RTL_ROOT / "proc" / "hist_eq.v",
+            ],
             plusargs=[
                 f"+LINES={lines}",
                 f"+IN_HEX={in_hex.as_posix()}",
@@ -253,6 +268,18 @@ def test_osd_digit() -> None:
     assert "PASS: tb_osd_digit" in out
 
 
+def test_rst_sync_and_pll_glitch_immunity() -> None:
+    out = run_sim(
+        "tb_rst_cdc",
+        [
+            SIM_DIR / "tb_rst_cdc.v",
+            RTL_ROOT / "proc" / "rst_sync.v",
+            RTL_ROOT / "proc" / "key_ctrl.v",
+        ],
+    )
+    assert "PASS: tb_rst_cdc" in out
+
+
 def test_generate_visual_comparison() -> None:
     """Generate a composite PNG showing simulated RTL outputs across modes."""
     ensure_dirs()
@@ -271,7 +298,11 @@ def test_generate_visual_comparison() -> None:
             f.write(f"4 80 {int(p):04x}\n")
     run_sim(
         "tb_pre_pixel",
-        [SIM_DIR / "tb_pre_pixel.v", RTL_ROOT / "proc" / "pre_pixel.v"],
+        [
+            SIM_DIR / "tb_pre_pixel.v",
+            RTL_ROOT / "proc" / "rgb2gray.v",
+            RTL_ROOT / "proc" / "pre_pixel.v",
+        ],
         plusargs=[f"+IN_HEX={pp_in.as_posix()}", f"+OUT_HEX={pp_out.as_posix()}"],
     )
     panels.append(("04 Pseudo-Color", _read_hex(pp_out, (height, 640))))
@@ -281,7 +312,11 @@ def test_generate_visual_comparison() -> None:
         out_hex = BUILD_DIR / f"vis_m{mode}.hex"
         run_sim(
             "tb_win3x3",
-            [SIM_DIR / "tb_win3x3.v", RTL_ROOT / "proc" / "win3x3.v"],
+            [
+                SIM_DIR / "tb_win3x3.v",
+                RTL_ROOT / "proc" / "rgb2gray.v",
+                RTL_ROOT / "proc" / "win3x3.v",
+            ],
             plusargs=[
                 f"+MODE={mode}",
                 f"+SPLIT={split}",
@@ -297,7 +332,11 @@ def test_generate_visual_comparison() -> None:
     eq_hex = BUILD_DIR / "vis_eq.hex"
     run_sim(
         "tb_hist_eq",
-        [SIM_DIR / "tb_hist_eq.v", RTL_ROOT / "proc" / "hist_eq.v"],
+        [
+            SIM_DIR / "tb_hist_eq.v",
+            RTL_ROOT / "proc" / "rgb2gray.v",
+            RTL_ROOT / "proc" / "hist_eq.v",
+        ],
         plusargs=[
             f"+LINES={height}",
             f"+IN_HEX={in_hex.as_posix()}",

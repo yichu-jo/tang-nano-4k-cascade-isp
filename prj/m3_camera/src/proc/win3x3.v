@@ -10,15 +10,14 @@
 // operator, so one frame carries the before and the after side by side.
 `timescale 1ns / 1ns
 
-module win3x3 #(
-    parameter [7:0] THRESH = 8'h80  // binarisation level, same one mode 2 uses
-) (
+module win3x3 (
     input wire clk,  // the frame-buffer input clock (camera PIXCLK)
     input wire rst_n,
 
     input wire [3:0] mode,  // 4'd5..4'd9
     input wire split,  // 1: left half of the line shows the untouched centre pixel instead
-    input wire [15:0] i_data,  // RGB565 word, one per two clocks
+    input wire [7:0] i_thr,  // B1: frame mean luma threshold for adaptive morphology (8, 9)
+    input wire [7:0] i_y,  // shared BT.601 luminance from rgb2gray
     input wire i_de,  // one-clock strobe per word
     input wire i_href,  // camera byte valid, high for the whole line
     input wire i_vsync,  // camera frame sync, rising edge starts a frame
@@ -29,20 +28,10 @@ module win3x3 #(
 
   localparam [9:0] LINE_WORDS = 10'd640;
 
-  // ---------------- luminance, identical arithmetic to pre_pixel ----------------
-  wire [4:0] r5 = i_data[15:11];
-  wire [5:0] g6 = i_data[10:5];
-  wire [4:0] b5 = i_data[4:0];
-  wire [7:0] r8 = {r5, r5[4:2]};
-  wire [7:0] g8 = {g6, g6[5:4]};
-  wire [7:0] b8 = {b5, b5[4:2]};
-  wire [15:0] ysum = r8 * 8'd77 + g8 * 8'd150 + b8 * 8'd29;
-  wire [7:0] y_now = ysum[15:8];
-
   // Grey dilation/erosion on this sensor just makes the noise bigger, so 8 and 9 run on the
-  // binarised luma, which is what morphology is drawn with in the textbooks.  The buffers
+  // binarised luma using the same adaptive mean-luma threshold as mode 2.  The buffers
   // refill every line, so the mode change settles within two lines.
-  wire [7:0] y_use = (mode >= 4'd8) ? ((y_now >= THRESH) ? 8'hff : 8'h00) : y_now;
+  wire [7:0] y_use = (mode >= 4'd8) ? ((i_y >= i_thr) ? 8'hff : 8'h00) : i_y;
 
   // ---------------- line and frame boundaries ----------------
   // The horizontal blank (about 2500 pixel clocks) is longer than the threshold any
@@ -95,8 +84,9 @@ module win3x3 #(
 
   wire [9:0] waddr = xc;
   // q latches every clock but the tap chain only samples it on a de clock, so the address
-  // that lands under the centre column is xc+1, not xc+2.
-  wire [9:0] raddr = xc + 10'd1;
+  // that lands under the centre column is xc+1, clamped within [0..639] so unwritten RAM >= 640
+  // is never read.
+  wire [9:0] raddr = (xc < LINE_WORDS - 10'd1) ? (xc + 10'd1) : 10'd0;
   wire [1:0] ph_top = (phase == 2'd0) ? 2'd2 : phase - 2'd1;  // holds line n-1
   wire [1:0] ph_bot = (phase == 2'd2) ? 2'd0 : phase + 2'd1;  // holds line n-2
 
@@ -126,6 +116,15 @@ module win3x3 #(
   reg [7:0] ta, tb, tc, ba, bb, bc, c0, c1;
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
+      ta <= 8'd0;
+      tb <= 8'd0;
+      tc <= 8'd0;
+      ba <= 8'd0;
+      bb <= 8'd0;
+      bc <= 8'd0;
+      c0 <= 8'd0;
+      c1 <= 8'd0;
+    end else if (frame_done || line_done) begin
       ta <= 8'd0;
       tb <= 8'd0;
       tc <= 8'd0;
@@ -288,7 +287,7 @@ module win3x3 #(
     if (!rst_n) begin
       gx_avg <= 20'sd0;
       gy_avg <= 20'sd0;
-    end else if (i_de) begin
+    end else if (i_de && a_val) begin
       gx_avg <= gx_avg + gxs;
       gy_avg <= gy_avg + gys;
     end

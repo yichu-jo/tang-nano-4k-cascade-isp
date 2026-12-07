@@ -52,7 +52,7 @@ module hist_eq (
     input wire rst_n,
 
     input wire [3:0] mode,  // 4'd10, 4'd11
-    input wire [15:0] i_data,  // RGB565 word, one per two clocks
+    input wire [7:0] i_y,  // shared BT.601 luminance from rgb2gray
     input wire i_de,  // one-clock strobe per word
     input wire i_vsync,  // camera frame sync
 
@@ -74,15 +74,7 @@ module hist_eq (
   localparam [18:0] CNT_MAX = 19'h7FFFF;  // 524287 > the 76800 counts a frame can hand one bin
   localparam [5:0] DIV_N = 6'd28;  // the top bit index of the dividend -> 29 subtract steps
 
-  // ---------------- luminance, identical arithmetic to pre_pixel ----------------
-  wire [4:0] r5 = i_data[15:11];
-  wire [5:0] g6 = i_data[10:5];
-  wire [4:0] b5 = i_data[4:0];
-  wire [7:0] r8 = {r5, r5[4:2]};
-  wire [7:0] g8 = {g6, g6[5:4]};
-  wire [7:0] b8 = {b5, b5[4:2]};
-  wire [15:0] ysum = r8 * 8'd77 + g8 * 8'd150 + b8 * 8'd29;
-  wire [7:0] y_now = ysum[15:8];
+  wire [7:0] y_now = i_y;
 
   // ---------------- frame position ----------------
   reg vs_d1, vs_d2;
@@ -170,7 +162,10 @@ module hist_eq (
   // accepted after the address has been a bar address for three clocks, so the reading is valid
   // whatever the read depth and whatever the accumulate does in between.
   reg [9:0] xc_s;
-  always @(posedge clk) xc_s <= xc;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) xc_s <= 10'd0;
+    else xc_s <= xc;
+  end
   wire [7:0] bar_addr = xc_s[8:1];
 
   // One address port serves both accesses, so on a clock that writes, the address HAS to be the
@@ -564,10 +559,16 @@ module hist_eq (
   // build of this block.
   wire bar_own = want_bar && !ram_we && (state == S_IDLE) && !acc_hold && !c0de;
   reg own_d1, own_d2, own_d3;
-  always @(posedge clk) begin
-    own_d1 <= bar_own;
-    own_d2 <= own_d1;
-    own_d3 <= own_d2;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      own_d1 <= 1'b0;
+      own_d2 <= 1'b0;
+      own_d3 <= 1'b0;
+    end else begin
+      own_d1 <= bar_own;
+      own_d2 <= own_d1;
+      own_d3 <= own_d2;
+    end
   end
   // One load per bin: a bin spans four clocks and could load on any of them.  If the free run
   // inside one bin is too short to load it at all, the previous bin's height stands - a one-bin
@@ -575,9 +576,14 @@ module hist_eq (
   // subtraction into the walk.
   reg [3:0] bar_hold;
   reg [7:0] map_addr;
-  always @(posedge clk) if (own_d1 && own_d2 && own_d3 && bar_addr != map_addr) begin
-    bar_hold <= q[31:28];
-    map_addr <= bar_addr;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      bar_hold <= 4'd0;
+      map_addr <= 8'hFF;
+    end else if (own_d1 && own_d2 && own_d3 && bar_addr != map_addr) begin
+      bar_hold <= q[31:28];
+      map_addr <= bar_addr;
+    end
   end
   // One sixteenth of the frame is a level, and level 15 (480 rows) covers the panel.
   wire [9:0] bar_h = {1'd0, bar_hold, 5'd0};

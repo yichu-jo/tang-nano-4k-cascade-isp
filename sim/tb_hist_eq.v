@@ -10,14 +10,17 @@ module tb_hist_eq;
   reg i_de = 1'b0;
   reg i_vsync = 1'b0;
 
+  wire [7:0] y_shared;
   wire [15:0] o_data;
   wire o_de;
   wire [7:0] o_pk_bin, o_thr;
   wire o_pk_tog;
 
+  rgb2gray u_gray (.i_data(i_data), .o_y(y_shared));
+
   hist_eq dut (
     .clk(clk), .rst_n(rst_n), .mode(mode),
-    .i_data(i_data), .i_de(i_de), .i_vsync(i_vsync),
+    .i_y(y_shared), .i_de(i_de), .i_vsync(i_vsync),
     .o_data(o_data), .o_de(o_de),
     .o_pk_bin(o_pk_bin), .o_pk_tog(o_pk_tog), .o_thr(o_thr)
   );
@@ -41,9 +44,17 @@ module tb_hist_eq;
       end
       if (o_de) begin
         if (cap_mode == 1) begin
+          if (^o_data === 1'bx) begin
+            $display("FAIL: X detected on Mode 10 o_data at %0d", bar_cnt);
+            $fatal(1);
+          end
           $fwrite(fd_bar, "%04x\n", o_data);
           bar_cnt = bar_cnt + 1;
         end else if (cap_mode == 2) begin
+          if (^o_data === 1'bx) begin
+            $display("FAIL: X detected on Mode 11 o_data at %0d", eq_cnt);
+            $fatal(1);
+          end
           $fwrite(fd_eq, "%04x\n", o_data);
           eq_cnt = eq_cnt + 1;
         end
@@ -54,7 +65,6 @@ module tb_hist_eq;
   task automatic drive_frame(input [3:0] m);
     begin
       mode <= m;
-      // VSYNC rising edge (active frame)
       i_vsync <= 1'b1;
       repeat (6) @(posedge clk);
       for (y = 0; y < lines_arg; y = y + 1) begin
@@ -68,7 +78,6 @@ module tb_hist_eq;
         i_data <= 16'd0;
         repeat (16) @(posedge clk);
       end
-      // VSYNC falling edge opens vertical blank
       i_vsync <= 1'b0;
       repeat (10) @(posedge clk);
     end
@@ -77,7 +86,6 @@ module tb_hist_eq;
   task automatic wait_blank_walk(input integer exp_flip_total);
     integer k;
     begin
-      // Wait 4096 quiet detect + ~10050 walk clocks + margin = 16000 clocks
       for (k = 0; k < 16000; k = k + 1) @(posedge clk);
       if (tog_flips !== exp_flip_total) begin
         $display("FAIL: walk did not complete cleanly (tog_flips=%0d != %0d)", tog_flips, exp_flip_total);
@@ -92,10 +100,7 @@ module tb_hist_eq;
     if (!$value$plusargs("OUT_BAR_HEX=%s", out_bar_path)) out_bar_path = "sim/build/hist_bar.hex";
     if (!$value$plusargs("OUT_EQ_HEX=%s", out_eq_path))   out_eq_path = "sim/build/hist_eq.hex";
 
-    // Note for M2: hist_eq.v leaves map_addr and bar_hold unreset;
-    // in iverilog X != bar_addr suppresses bar loading in Mode 10.
-    dut.map_addr = 8'hFF;
-    dut.bar_hold = 4'd0;
+    // No register pre-initialization: M2 RTL resets bar_hold, map_addr, xc_s, own_d* cleanly.
 
     fd_in = $fopen(in_path, "r");
     if (fd_in == 0) begin
@@ -119,17 +124,18 @@ module tb_hist_eq;
     prev_tog = 1'b0;
     repeat (4) @(posedge clk);
     rst_n = 1;
-    // Wait for power-up 256-word BSRAM clear (initing)
     repeat (270) @(posedge clk);
 
-    // Frame 1: populate histogram + run walk 1
     cap_mode = 0;
     drive_frame(4'd11);
     wait_blank_walk(1);
     walk1_pk  = o_pk_bin;
     walk1_thr = o_thr;
+    if ((^walk1_pk === 1'bx) || (^walk1_thr === 1'bx)) begin
+      $display("FAIL: X on walk1 pk_bin/thr");
+      $fatal(1);
+    end
 
-    // Frame 2: read out Mode 10 bar graph, then run walk 2 to check zero stale leakage
     cap_mode = 1;
     drive_frame(4'd10);
     repeat (8) @(posedge clk);
@@ -144,7 +150,6 @@ module tb_hist_eq;
       $fatal(1);
     end
 
-    // Frame 3: read out Mode 11 equalized pixels
     cap_mode = 2;
     drive_frame(4'd11);
     repeat (8) @(posedge clk);
@@ -158,7 +163,7 @@ module tb_hist_eq;
       $fatal(1);
     end
 
-    $display("PASS: tb_hist_eq PK_BIN=%0d THR=%0d words=%0d", walk1_pk, walk1_thr, total_words);
+    $display("PASS: tb_hist_eq PK_BIN=%0d THR=%0d words=%0d (X-clean)", walk1_pk, walk1_thr, total_words);
     $finish;
   end
 endmodule

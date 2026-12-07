@@ -11,6 +11,8 @@
         <File path="../m3_camera/src/cam/ov5640_regs_rom.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/cam/ov5640_sccb.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/cam/cam_dvp.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/proc/rgb2gray.v" type="file.verilog" enable="1"/>
+        <File path="../m3_camera/src/proc/rst_sync.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/proc/pre_pixel.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/proc/win3x3.v" type="file.verilog" enable="1"/>
         <File path="../m3_camera/src/proc/hist_eq.v" type="file.verilog" enable="1"/>
