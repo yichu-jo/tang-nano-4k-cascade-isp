@@ -24,3 +24,9 @@ desktop.ini
 # dist 内的旧副本目录（以 dist 根目录文件为准）
 dist/_y/
 dist/stage/
+
+# 仿真编译与输出产物
+sim/build/
+sim/out/
+*.vvp
+*.vcd
