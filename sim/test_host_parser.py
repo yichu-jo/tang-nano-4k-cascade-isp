@@ -76,7 +76,7 @@ def test_v1_legacy_parser() -> None:
     assert bad == 0
 
 
-def test_read_new_incremental_v2_and_v1(tmp_path: Path) -> None:
+def test_read_new_incremental_v3_v2_and_v1(tmp_path: Path) -> None:
     csv_v2 = tmp_path / "v2.csv"
     csv_v2.write_bytes(
         b"t,seq,mode,freeze,split,fps,peak,thr,fault,bad_crc,seq_drops\n"
@@ -86,7 +86,7 @@ def test_read_new_incremental_v2_and_v1(tmp_path: Path) -> None:
     with csv_v2.open("rb") as fh:
         rows, pos = read_new(fh, 0)
         assert len(rows) == 1
-        assert rows[0] == (0.017, 0, 7, 0, 1, 60, 120, 80, 3, 0, 0)
+        assert rows[0] == (0.017, 0, 7, 0, 0, 1, 60, 120, 80, 3, 0, 0)
 
     # Complete the partial line
     with csv_v2.open("ab") as fh:
@@ -95,5 +95,14 @@ def test_read_new_incremental_v2_and_v1(tmp_path: Path) -> None:
     with csv_v2.open("rb") as fh:
         rows2, pos2 = read_new(fh, pos)
         assert len(rows2) == 1
-        assert rows2[0] == (0.033, 2, 7, 0, 1, 60, 121, 81, 0, 1, 1)
+        assert rows2[0] == (0.033, 2, 7, 0, 0, 1, 60, 121, 81, 0, 1, 1)
         assert pos2 > pos
+
+    csv_v3 = tmp_path / "v3.csv"
+    csv_v3.write_bytes(
+        b"t,seq,mode,pre,freeze,split,fps,peak,thr,fault,bad_crc,seq_drops\n"
+        b"0.017,5,8,3,0,1,60,18,64,0,0,0\n"
+    )
+    with csv_v3.open("rb") as fh:
+        rows3, _ = read_new(fh, 0)
+        assert rows3 == [(0.017, 5, 8, 3, 0, 1, 60, 18, 64, 0, 0, 0)]

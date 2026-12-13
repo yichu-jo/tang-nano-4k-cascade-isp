@@ -12,6 +12,8 @@ from golden_model import (
     hist_eq_display_golden,
     hist_eq_golden,
     pre_pixel_golden,
+    rgb565_to_y,
+    stage1_filter_golden,
     win3x3_golden,
 )
 from sim_utils import BUILD_DIR, OUT_DIR, RTL_ROOT, SIM_DIR, ensure_dirs, run_sim
@@ -40,21 +42,25 @@ def _rgb565_to_rgb888(arr: np.ndarray) -> np.ndarray:
     return np.stack([r8, g8, b8], axis=-1)
 
 
-def _make_synthetic_scene(height: int = 24, width: int = 640, seed: int = 42) -> np.ndarray:
-    """Rich test frame with gradients, checkerboard, sharp edges, and dark/bright bands."""
+def _make_synthetic_scene(height: int = 24, width: int = 640, seed: int = 42, salt_pepper: bool = False) -> np.ndarray:
+    """Rich test frame with gradients, checkerboard, sharp edges, and optional salt-and-pepper noise."""
     rng = np.random.default_rng(seed)
     y_idx, x_idx = np.mgrid[0:height, 0:width]
     r = ((x_idx * 255) // (width - 1)).astype(np.uint8)
     g = ((y_idx * 255) // max(1, height - 1)).astype(np.uint8)
     b = (((x_idx // 16 + y_idx // 4) % 2) * 200 + 20).astype(np.uint8)
-    # Sharp white box across split boundary (col 300..340)
     box = (x_idx >= 300) & (x_idx <= 340) & (y_idx >= 6) & (y_idx <= 18)
     r[box] = 255
     g[box] = 255
     b[box] = 255
-    # Add some random texture on right side
     noise_mask = x_idx > 480
     r[noise_mask] = rng.integers(0, 256, size=r[noise_mask].shape, dtype=np.uint8)
+    if salt_pepper:
+        sp = rng.random((height, width))
+        salt = sp < 0.025
+        pepper = (sp >= 0.025) & (sp < 0.05)
+        r[salt] = g[salt] = b[salt] = 255
+        r[pepper] = g[pepper] = b[pepper] = 0
     return (((r.astype(np.uint16) >> 3) << 11) | ((g.astype(np.uint16) >> 2) << 5) | (b.astype(np.uint16) >> 3))
 
 
@@ -62,18 +68,14 @@ def _make_lowlight_banded_scene(height: int = 48, width: int = 640) -> np.ndarra
     """Low-light frame with row DC banding, edges, specular highlight, and flat dark region."""
     frame = np.zeros((height, width), dtype=np.uint16)
     for y in range(height):
-        # Alternating row DC offset to trigger gy row-banding floor
         base = 24 + (14 if (y % 2 == 0) else 0)
         if y >= 34:
-            # Flat low-gradient tail to exercise mag_ref < 96 absolute floor
             base = 16
         row_y = np.full(width, base, dtype=np.uint16)
         if 8 <= y <= 30:
-            # Real edges in middle rows
             row_y[100:220] += 80
             row_y[360:460] += 60
         if y == 14:
-            # Single specular outlier pixel
             row_y[500] = 255
         row_y = np.clip(row_y, 0, 255)
         frame[y] = ((row_y >> 3) << 11) | ((row_y >> 2) << 5) | (row_y >> 3)
@@ -100,6 +102,8 @@ def test_pre_pixel() -> None:
         for thr in (thrs if m == 2 else [128]):
             pix = rng.integers(0, 65536, size=64, dtype=np.uint16)
             pix[:4] = np.array([0x0000, 0xFFFF, 0xF800, 0x07E0], dtype=np.uint16)
+            # Include low-luma pixels (Y=4..15) to verify R==B==G neutral packing
+            pix[4:8] = np.array([0x0020, 0x0821, 0x0841, 0x1082], dtype=np.uint16)
             exp = pre_pixel_golden(m, thr, pix)
             for p, e in zip(pix, exp):
                 vecs.append((m, thr, int(p)))
@@ -123,6 +127,46 @@ def test_pre_pixel() -> None:
     assert "PASS: tb_pre_pixel" in out
     actual = _read_hex(out_hex, (len(expected),))
     np.testing.assert_array_equal(actual, np.array(expected, dtype=np.uint16))
+
+
+def test_stage1_filter_all_modes_and_split() -> None:
+    ensure_dirs()
+    scene_sp = _make_synthetic_scene(height=24, width=640, seed=99, salt_pepper=True)
+    y_in = rgb565_to_y(scene_sp)
+
+    for tag, pre_mode, split in [
+        ("p0_bypass", 0, 0),
+        ("p1_gauss", 1, 0),
+        ("p1_gauss_split", 1, 1),
+        ("p2_median", 2, 0),
+        ("p2_median_split", 2, 1),
+        ("p3_erode", 3, 0),
+        ("p3_erode_split", 3, 1),
+    ]:
+        in_hex = BUILD_DIR / f"s1_{tag}_in.hex"
+        out_hex = BUILD_DIR / f"s1_{tag}_out.hex"
+        _write_hex(in_hex, scene_sp)
+
+        out = run_sim(
+            "tb_stage1_filter",
+            [
+                SIM_DIR / "tb_stage1_filter.v",
+                RTL_ROOT / "proc" / "rgb2gray.v",
+                RTL_ROOT / "proc" / "linebuf_3x3.v",
+                RTL_ROOT / "proc" / "stage1_filter.v",
+            ],
+            plusargs=[
+                f"+PRE_MODE={pre_mode}",
+                f"+SPLIT={split}",
+                "+LINES=24",
+                f"+IN_HEX={in_hex.as_posix()}",
+                f"+OUT_HEX={out_hex.as_posix()}",
+            ],
+        )
+        assert "PASS: tb_stage1_filter" in out
+        actual = _read_hex(out_hex, (24, 640)).astype(np.uint8)
+        expected = stage1_filter_golden(pre_mode, split, y_in)
+        np.testing.assert_array_equal(actual, expected, err_msg=f"Stage-1 mismatch in {tag}")
 
 
 def test_win3x3_all_modes_and_split() -> None:
@@ -155,6 +199,7 @@ def test_win3x3_all_modes_and_split() -> None:
             [
                 SIM_DIR / "tb_win3x3.v",
                 RTL_ROOT / "proc" / "rgb2gray.v",
+                RTL_ROOT / "proc" / "linebuf_3x3.v",
                 RTL_ROOT / "proc" / "win3x3.v",
             ],
             plusargs=[
@@ -175,9 +220,6 @@ def test_win3x3_all_modes_and_split() -> None:
             expected,
             err_msg=f"Bit mismatch in win3x3 case {tag}",
         )
-        # Verify border blacking on lines 0..1 and columns 0..1
-        assert np.all(actual[:2, :] == 0)
-        assert np.all(actual[:, :2] == 0)
 
 
 def test_hist_eq_walk_and_modes() -> None:
@@ -224,10 +266,65 @@ def test_hist_eq_walk_and_modes() -> None:
         actual_bar = _read_hex(bar_hex, (lines, 640))
         exp_bar = hist_eq_display_golden(frame, g["eq_map"], g["bar4"], mode=10)
         np.testing.assert_array_equal(actual_bar, exp_bar, err_msg=f"{tag} Mode 10 mismatch")
+        # Verify clean black gutter on cols 512..639
+        assert np.all(actual_bar[:, 512:] == 0)
 
         actual_eq = _read_hex(eq_hex, (lines, 640))
         exp_eq = hist_eq_display_golden(frame, g["eq_map"], g["bar4"], mode=11)
         np.testing.assert_array_equal(actual_eq, exp_eq, err_msg=f"{tag} Mode 11 mismatch")
+
+
+def test_cascade_e2e_pipelines() -> None:
+    """Verify full isp_cascade_subsys + dual_key_ctrl across 2-stage cascades and mid-frame glitch."""
+    ensure_dirs()
+    scene_sp = _make_synthetic_scene(height=24, width=640, seed=77, salt_pepper=True)
+    y_raw = rgb565_to_y(scene_sp)
+
+    srcs = [
+        SIM_DIR / "tb_cascade_e2e.v",
+        RTL_ROOT / "proc" / "dual_key_ctrl.v",
+        RTL_ROOT / "proc" / "rgb2gray.v",
+        RTL_ROOT / "proc" / "linebuf_3x3.v",
+        RTL_ROOT / "proc" / "stage1_filter.v",
+        RTL_ROOT / "proc" / "pre_pixel.v",
+        RTL_ROOT / "proc" / "win3x3.v",
+        RTL_ROOT / "proc" / "hist_eq.v",
+        RTL_ROOT / "proc" / "isp_cascade_subsys.v",
+    ]
+
+    for tag, mode, pre_mode, split in [
+        ("med_sobel", 7, 2, 0),       # P2 Median -> 07 Sobel
+        ("open_morph", 8, 3, 0),      # P3 Erode -> 08 Dilate = Morphological Opening
+        ("med_gray_sp", 1, 2, 1),     # P2 Median -> 01 Gray with Stage-1 split
+        ("gauss_erode_sp", 9, 1, 1),  # P1 Gauss -> 09 Erode with Stage-2 split
+    ]:
+        in_hex = BUILD_DIR / f"casc_{tag}_in.hex"
+        out_hex = BUILD_DIR / f"casc_{tag}_out.hex"
+        _write_hex(in_hex, scene_sp)
+
+        out = run_sim(
+            "tb_cascade_e2e",
+            srcs,
+            plusargs=[
+                f"+MODE={mode}",
+                f"+PRE={pre_mode}",
+                f"+SPLIT={split}",
+                "+LINES=24",
+                f"+IN_HEX={in_hex.as_posix()}",
+                f"+OUT_HEX={out_hex.as_posix()}",
+            ],
+        )
+        assert "PASS: tb_cascade_e2e" in out
+        actual = _read_hex(out_hex, (24, 640))
+
+        # Compute expected cascade output (Stage 1 split only for pixel modes 1/2/4)
+        s1_split = split if mode in (1, 2, 4) else 0
+        y_s1 = stage1_filter_golden(pre_mode, s1_split, y_raw)
+        if mode in (1, 2, 4):
+            expected = pre_pixel_golden(mode, 128, scene_sp, y_override=y_s1)
+        else:
+            expected = win3x3_golden(mode, split, thresh=128, y_override=y_s1)
+        np.testing.assert_array_equal(actual, expected, err_msg=f"Cascade mismatch in {tag}")
 
 
 def test_key_ctrl() -> None:
@@ -301,44 +398,40 @@ def test_telemetry_v2_end_to_end() -> None:
 
 
 def test_generate_visual_comparison() -> None:
-    """Generate a composite PNG showing simulated RTL outputs across modes."""
+    """Generate composite PNG showcasing v3 cascade pipelines and noise suppression."""
     ensure_dirs()
     height = 48
-    scene = _make_synthetic_scene(height=height, width=640, seed=7)
-    in_hex = BUILD_DIR / "vis_in.hex"
-    _write_hex(in_hex, scene)
+    scene_sp = _make_synthetic_scene(height=height, width=640, seed=7, salt_pepper=True)
+    in_hex = BUILD_DIR / "vis_v3_in.hex"
+    _write_hex(in_hex, scene_sp)
 
-    panels: list[tuple[str, np.ndarray]] = [("00 Original", scene)]
+    srcs = [
+        SIM_DIR / "tb_cascade_e2e.v",
+        RTL_ROOT / "proc" / "dual_key_ctrl.v",
+        RTL_ROOT / "proc" / "rgb2gray.v",
+        RTL_ROOT / "proc" / "linebuf_3x3.v",
+        RTL_ROOT / "proc" / "stage1_filter.v",
+        RTL_ROOT / "proc" / "pre_pixel.v",
+        RTL_ROOT / "proc" / "win3x3.v",
+        RTL_ROOT / "proc" / "hist_eq.v",
+        RTL_ROOT / "proc" / "isp_cascade_subsys.v",
+    ]
 
-    # Mode 04 pseudo-color via tb_pre_pixel
-    pp_in = BUILD_DIR / "vis_pp_in.hex"
-    pp_out = BUILD_DIR / "vis_pp_out.hex"
-    with pp_in.open("w", encoding="ascii") as f:
-        for p in scene.reshape(-1):
-            f.write(f"4 80 {int(p):04x}\n")
-    run_sim(
-        "tb_pre_pixel",
-        [
-            SIM_DIR / "tb_pre_pixel.v",
-            RTL_ROOT / "proc" / "rgb2gray.v",
-            RTL_ROOT / "proc" / "pre_pixel.v",
-        ],
-        plusargs=[f"+IN_HEX={pp_in.as_posix()}", f"+OUT_HEX={pp_out.as_posix()}"],
-    )
-    panels.append(("04 Pseudo-Color", _read_hex(pp_out, (height, 640))))
-
-    # Mode 07 Sobel split & Mode 08 Dilate via tb_win3x3
-    for label, mode, split in [("07 Sobel (Split)", 7, 1), ("08 Dilate", 8, 0)]:
-        out_hex = BUILD_DIR / f"vis_m{mode}.hex"
+    panels: list[tuple[str, np.ndarray]] = [("00 Noisy Input (5% Salt&Pepper)", scene_sp)]
+    for label, mode, pre_mode, split in [
+        ("P0+01 Split / Raw vs No-Denoise", 1, 0, 0),
+        ("P2+01 Split (Left=Raw, Right=Median 3x3)", 1, 2, 1),
+        ("P0+07 Sobel Without Pre-Filter (Noise Corrupts)", 7, 0, 0),
+        ("P2+07 Cascade: Median 3x3 -> Sobel (Clean Edges)", 7, 2, 0),
+        ("P3+08 Cascade: Erode -> Dilate (Morph Opening)", 8, 3, 0),
+    ]:
+        out_hex = BUILD_DIR / f"vis_v3_{mode}_{pre_mode}_{split}.hex"
         run_sim(
-            "tb_win3x3",
-            [
-                SIM_DIR / "tb_win3x3.v",
-                RTL_ROOT / "proc" / "rgb2gray.v",
-                RTL_ROOT / "proc" / "win3x3.v",
-            ],
+            "tb_cascade_e2e",
+            srcs,
             plusargs=[
                 f"+MODE={mode}",
+                f"+PRE={pre_mode}",
                 f"+SPLIT={split}",
                 f"+LINES={height}",
                 f"+IN_HEX={in_hex.as_posix()}",
@@ -346,25 +439,6 @@ def test_generate_visual_comparison() -> None:
             ],
         )
         panels.append((label, _read_hex(out_hex, (height, 640))))
-
-    # Mode 11 Hist Eq via tb_hist_eq
-    bar_hex = BUILD_DIR / "vis_bar.hex"
-    eq_hex = BUILD_DIR / "vis_eq.hex"
-    run_sim(
-        "tb_hist_eq",
-        [
-            SIM_DIR / "tb_hist_eq.v",
-            RTL_ROOT / "proc" / "rgb2gray.v",
-            RTL_ROOT / "proc" / "hist_eq.v",
-        ],
-        plusargs=[
-            f"+LINES={height}",
-            f"+IN_HEX={in_hex.as_posix()}",
-            f"+OUT_BAR_HEX={bar_hex.as_posix()}",
-            f"+OUT_EQ_HEX={eq_hex.as_posix()}",
-        ],
-    )
-    panels.append(("11 Hist Equalization", _read_hex(eq_hex, (height, 640))))
 
     scale_y = 2
     pad_label = 22

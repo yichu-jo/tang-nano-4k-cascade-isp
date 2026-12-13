@@ -2,12 +2,12 @@
 #
 #   run by hand:  python uart_record.py COM7 out.csv [--v1]   (uart_curve.py starts it for you)
 #
-# Protocol v2 (default, 115200-8N1, 8 bytes per frame VSYNC):
+# Protocol v3/v2 (default, 115200-8N1, 8 bytes per frame VSYNC):
 #   0  0x5A                                     sync
-#   1  mode[7:4] | 00 | split[1] | freeze[0]
+#   1  mode[7:4] | pre[3:2] | split[1] | freeze[0]
 #   2  measured fps, packed BCD (0x60 -> 60)
 #   3  luma histogram peak bin, 0..255
-#   4  B1's mean-luma threshold, 0..255
+#   4  frame mean-luma threshold, 0..255
 #   5  fault bitmask: [4]=~init_calib, [3]=cfg_err, [2]=pll_unlock, [1]=vout_udf, [0]=vin_ovf
 #   6  frame sequence counter (mod 256)
 #   7  CRC-8/SMBus (poly 0x07, init 0x00) over bytes 0..6
@@ -110,7 +110,7 @@ def main() -> None:
     if args.v1:
         out.write("t,mode,freeze,split,fps,peak,thr\n")
     else:
-        out.write("t,seq,mode,freeze,split,fps,peak,thr,fault,bad_crc,seq_drops\n")
+        out.write("t,seq,mode,pre,freeze,split,fps,peak,thr,fault,bad_crc,seq_drops\n")
     out.flush()
     print("recorder: %s @ %d (%s) -> %s" % (args.port, BAUD, "v1" if args.v1 else "v2", args.csv))
 
@@ -141,7 +141,7 @@ def main() -> None:
                 if p is None:
                     break
                 t = time.time() - t0
-                m, fl, f, pk, th = p[1] >> 4, p[1] & 3, bcd(p[2]), p[3], p[4]
+                m, pr, fl, f, pk, th = p[1] >> 4, (p[1] >> 2) & 3, p[1] & 3, bcd(p[2]), p[3], p[4]
                 if args.v1:
                     if f > 99 or m > 15:
                         out.write("%.3f,-1,0,0,0,0,0\n" % t)
@@ -150,14 +150,14 @@ def main() -> None:
                 else:
                     fault, seq = p[5], p[6]
                     if f > 99 or m > 15:
-                        out.write("%.3f,%d,-1,0,0,0,0,0,%d,%d,%d\n" % (t, seq, fault, bad_crc, seq_drops))
+                        out.write("%.3f,%d,-1,%d,0,0,0,0,0,%d,%d,%d\n" % (t, seq, pr, fault, bad_crc, seq_drops))
                     else:
                         if prev_seq is not None:
                             seq_drops += (seq - prev_seq - 1) & 0xFF
                         prev_seq = seq
                         out.write(
-                            "%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n"
-                            % (t, seq, m, fl & 1, (fl >> 1) & 1, f, pk, th, fault, bad_crc, seq_drops)
+                            "%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n"
+                            % (t, seq, m, pr, fl & 1, (fl >> 1) & 1, f, pk, th, fault, bad_crc, seq_drops)
                         )
                         ok_pkts += 1
                 wrote += 1

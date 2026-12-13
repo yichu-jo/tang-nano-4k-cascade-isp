@@ -24,6 +24,7 @@ module osd_digit (
         4'd7: font = {5'h1F, 5'h01, 5'h02, 5'h04, 5'h08, 5'h08, 5'h08};
         4'd8: font = {5'h0E, 5'h11, 5'h11, 5'h0E, 5'h11, 5'h11, 5'h0E};
         4'd9: font = {5'h0E, 5'h11, 5'h11, 5'h0F, 5'h01, 5'h01, 5'h0E};
+        4'd10: font = {5'h1E, 5'h11, 5'h11, 5'h1E, 5'h10, 5'h10, 5'h10};  // 'P' for Stage-1 pre_mode
         default: font = 35'd0;
       endcase
     end

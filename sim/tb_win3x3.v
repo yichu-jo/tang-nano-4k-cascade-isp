@@ -106,8 +106,8 @@ module tb_win3x3;
       repeat (16) @(posedge clk);
     end
 
-    // 3. Flush trailing o_de
-    repeat (8) @(posedge clk);
+    // 3. Flush trailing o_de through 4-stage pipeline
+    repeat (14) @(posedge clk);
 
     $fclose(fd_out);
     if (out_cnt !== total_words) begin

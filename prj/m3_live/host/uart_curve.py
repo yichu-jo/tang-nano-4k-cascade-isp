@@ -37,9 +37,9 @@ DROP_S = 0.1
 def read_new(fh, pos: int) -> tuple[list[tuple], int]:
     """Read complete lines appended since byte offset `pos`.
 
-    Returns unified 11-tuples:
-      (t, seq, mode, freeze, split, fps, peak, thr, fault, bad_crc, seq_drops)
-    Supports both v2 (11-column) and legacy v1 (7-column) CSVs.
+    Returns unified 12-tuples:
+      (t, seq, mode, pre, freeze, split, fps, peak, thr, fault, bad_crc, seq_drops)
+    Supports v3 (12-column), v2 (11-column), and legacy v1 (7-column) CSVs.
     """
     fh.seek(pos)
     blob = fh.read()
@@ -53,12 +53,16 @@ def read_new(fh, pos: int) -> tuple[list[tuple], int]:
     for line in blob[:end].decode("ascii", "replace").split("\n"):
         c = line.strip().split(",")
         try:
-            if len(c) == 11:
+            if len(c) == 12:
                 rows.append(tuple([float(c[0])] + [int(x) for x in c[1:]]))
+            elif len(c) == 11:
+                t = float(c[0])
+                seq, m, fz, sp, fps, pk, th, flt, bc, sd = [int(x) for x in c[1:]]
+                rows.append((t, seq, m, 0, fz, sp, fps, pk, th, flt, bc, sd))
             elif len(c) == 7:
                 t = float(c[0])
                 m, fz, sp, fps, pk, th = [int(x) for x in c[1:]]
-                rows.append((t, 0, m, fz, sp, fps, pk, th, 0, 0, 0))
+                rows.append((t, 0, m, 0, fz, sp, fps, pk, th, 0, 0, 0))
         except ValueError:
             continue
     return rows, pos
@@ -66,9 +70,9 @@ def read_new(fh, pos: int) -> tuple[list[tuple], int]:
 
 def emit(ts, fps, peak, thr, mode, acc):
     ts.append(acc[-1][0])
-    fps.append(sum(r[5] for r in acc) / len(acc))
-    peak.append(acc[-1][6])
-    thr.append(acc[-1][7])
+    fps.append(sum(r[6] for r in acc) / len(acc))
+    peak.append(acc[-1][7])
+    thr.append(acc[-1][8])
     mode.append(acc[-1][2])
 
 
@@ -169,18 +173,18 @@ def main() -> None:
                     )
                 else:
                     state = "live"
-                bad_crc = cur[9] if cur else 0
-                seq_drops = cur[10] if cur else 0
-                fault_str = decode_faults(cur[8]) if cur else "-"
+                bad_crc = cur[10] if cur else 0
+                seq_drops = cur[11] if cur else 0
+                fault_str = decode_faults(cur[9]) if cur else "-"
                 ax[0].set_title(
                     "%d pkts %.1f/s crc_err=%d seq_drop=%d gaps=%d fault=%s %s"
                     % (n_ok, rate, bad_crc, seq_drops, n_drop, fault_str, state)
                 )
                 if cur:
                     print(
-                        "t=%5.0f %2d/s seq=%3d mode=%02d fz=%d sp=%d fps=%2d pk=%3d thr=%3d "
+                        "t=%5.0f %2d/s seq=%3d mode=%02d pre=P%d fz=%d sp=%d fps=%2d pk=%3d thr=%3d "
                         "fault=%s crc_err=%d seq_drop=%d"
-                        % (now, rate, cur[1], cur[2], cur[3], cur[4], cur[5], cur[6], cur[7],
+                        % (now, rate, cur[1], cur[2], cur[3], cur[4], cur[5], cur[6], cur[7], cur[8],
                            fault_str, bad_crc, seq_drops)
                     )
                 else:

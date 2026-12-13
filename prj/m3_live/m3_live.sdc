@@ -19,8 +19,8 @@ create_clock -name I_clk -period 37.037 -waveform {0 18.518} [get_ports {I_clk}]
 create_clock -name PIXCLK -period 24.0 -waveform {0 12.0} [get_ports {PIXCLK}] -add
 
 // TMDS serial 168.75MHz and the 33.75MHz pixel clock recovered from it by CLKDIV(/5).
-create_clock -name serial_clk -period 5.926 -waveform {0 2.963} [get_nets {serial_clk}] -add
-create_clock -name pix_clk -period 29.63 -waveform {0 14.815} [get_nets {pix_clk}] -add
+create_clock -name serial_clk -period 5.926 -waveform {0 2.963} [get_pins {u_disp/u_tmds_pll/pll_inst/CLKOUT}] -add
+create_clock -name pix_clk -period 29.63 -waveform {0 14.815} [get_pins {u_disp/u_clkdiv/CLKOUT}] -add
 
 // The sensor clock is asynchronous to everything the FPGA PLLs generate, and the only
 // signals crossing are the DVP stream into the frame-buffer input FIFO.
@@ -45,22 +45,9 @@ set_clock_groups -asynchronous -group [get_clocks {I_clk}] -group [get_clocks {s
 // so the memory clocks are given explicit names on their primitive pins first, exactly the way
 // that reference names its CLKDIV output.  Inside each group the paths stay timed, including
 // serial_clk -> pix_clk, which genuinely is a /5 of the same PLL.
+// v3 refactored both 3x3 stages into shallow single-cycle pipelines so no multicycle overrides
+// are required on PIXCLK (24.0 ns = 41.667 MHz).
 create_clock -name mem_gclk -period 6.289 -waveform {0 3.145} [get_pins {u_mem_pll/pllvr_inst/CLKOUT}] -add
 create_clock -name mem_fclk -period 12.579 -waveform {0 6.289} [get_pins {u_mem_pll/pllvr_inst/CLKOUTD}] -add
 create_clock -name mem_hclk -period 12.579 -waveform {0 6.289} [get_pins {u_hpram/u_hpram_top/clkdiv/CLKOUT}] -add
 set_clock_groups -exclusive -group [get_clocks {mem_gclk mem_fclk mem_hclk}] -group [get_clocks {I_clk PIXCLK serial_clk pix_clk}]
-
-// The window operator's first stage is a two-cycle path, and the tool cannot see why.
-// cam_dvp emits one `de` word every two PIXCLK (RGB565 over an 8-bit DVP bus), and inside
-// win3x3 the tap chain and stage A are both written under `else if (i_de)`: the launch register
-// therefore holds its value for two whole clocks before the capture register is enabled again,
-// and the pair is a check against the edge two clocks later, not the next one.  Without this
-// exception the report times the 3-input row max/min - thirteen nodes, most of their delay
-// routing, at this density - against a single 24ns period and calls it -0.72ns.
-// The exception is deliberately narrow: only paths launched by the eight tap registers and
-// captured by stage A's own registers.  Everything downstream of stage B is genuinely
-// single-cycle - o_data and the strobe shift on every clock - and stage B's own hop, although it
-// could claim the same two cycles, is not given them: nothing there fails at one period, and an
-// exception nobody needs is one nobody audits.
-set_multicycle_path -setup -end 2 -from [get_regs {u_win/ta_* u_win/tb_* u_win/tc_* u_win/ba_* u_win/bb_* u_win/bc_* u_win/c0_* u_win/c1_* u_eq/o_thr_*}] -to [get_regs {u_win/a_*}]
-set_multicycle_path -hold -start 1 -from [get_regs {u_win/ta_* u_win/tb_* u_win/tc_* u_win/ba_* u_win/bb_* u_win/bc_* u_win/c0_* u_win/c1_* u_eq/o_thr_*}] -to [get_regs {u_win/a_*}]

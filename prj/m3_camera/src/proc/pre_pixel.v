@@ -53,7 +53,8 @@ module pre_pixel (
   reg [15:0] sel;
   always @(*) begin
     case (mode)
-      4'd1: sel = {y[7:3], y[7:2], y[7:3]};  // each channel takes y's top bits, left aligned
+      // Neutral 5-bit grayscale (R5=G6[5:1]=B5) eliminates low-luma green snow (G6=1 while R=B=0)
+      4'd1: sel = {y[7:3], y[7:3], 1'b0, y[7:3]};
       4'd2: sel = {bin5, bin6, bin5};
       4'd3: sel = ~i_data;
       4'd4: sel = pseudo;
