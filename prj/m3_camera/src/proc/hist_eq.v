@@ -1,10 +1,10 @@
-// v3 Dual-BSRAM 256-bin full-pixel luminance histogram, CDF equalisation LUT, and bar graph.
-// Frees single-port contention from v1/v2 by splitting storage into two independent 1R1W BSRAMs:
-//   - BSRAM #1 (`cnt_mem` 256x19 SDPB): 100% full-frame pixel counting (read on i_de even clock,
-//     writeback +1 on odd clock -> zero stale reads, cleared bin-by-bin during V-blank walk).
-//   - BSRAM #2 (`lut_bar_mem` 256x12 SDPB): stores {bar4[3:0], eq_map[7:0]}; updated during
-//     V-blank walk, read-only during active video -> zero port stalls, zero skipped bins, and
-//     clean black gutter on columns 512..639.
+// v3.1 Dual-BSRAM 256-bin luminance histogram, CDF equalisation LUT, and bar graph.
+// Frees single-port contention while respecting Gowin SDPB BSRAM silicon timing:
+//   - BSRAM #1 (`cnt_mem` 256x16 SDPB): 1/8 checkerboard-staggered pixel sampling (`xc[2:0] == ln[2:0]`,
+//     38,400 samples/frame < 65,535 -> 0 SDPX9B, 16-clock spacing between samples) with a 3-clock
+//     address hold (`acc_pipe[2]` & 3-clock `S_RD`) matching hardware-verified Gowin BSRAM latency.
+//   - BSRAM #2 (`lut_bar_mem` 256x12 SDPB): stores {bar4[3:0], eq_map[7:0]}; updated during V-blank
+//     walk, read-only during active video. Unconditional `o_de` guarantees VFB never drops frames.
 //
 //   10 histogram bar graph   11 histogram equalisation
 `timescale 1ns / 1ns
@@ -26,8 +26,8 @@ module hist_eq (
     output reg [7:0]  o_thr
 );
 
-  localparam [18:0] CNT_MAX = 19'h7FFFF;  // supports full 640x480 = 307,200 pixels in a single bin
-  localparam [5:0]  DIV_N   = 6'd28;     // 29-step restoring divider
+  localparam [15:0] CNT_MAX = 16'hFFFF;  // supports 38,400 staggered samples/frame with margin
+  localparam [4:0]  DIV_N   = 5'd24;     // 25-step restoring divider (covers 17-bit*255 < 2^25)
 
   // ---------------- frame / line tracking ----------------
   reg vs_d1, vs_d2;
@@ -64,15 +64,17 @@ module hist_eq (
   end
 
   // ---------------- V-blank walk FSM ----------------
-  localparam [2:0] S_IDLE = 3'd0, S_RD = 3'd1, S_RD2 = 3'd2,
-                   S_LD   = 3'd3, S_DIV = 3'd4, S_WR = 3'd5;
+  localparam [2:0] S_IDLE = 3'd0, S_RD = 3'd1, S_RD2 = 3'd2, S_RD3 = 3'd3,
+                   S_LD   = 3'd4, S_DIV = 3'd5, S_WR = 3'd6;
 
   reg [2:0]  state;
   reg [7:0]  w_idx;
-  reg [19:0] cdf, pix_cnt;
-  reg [28:0] dv_num, dv_q;
-  reg [19:0] dv_rem, dv_div;
-  reg [5:0]  dv_i;
+  reg [16:0] cdf;
+  reg [15:0] pix_cnt;
+  reg [24:0] dv_num, dv_q;
+  reg [16:0] dv_rem;
+  reg [15:0] dv_div;
+  reg [4:0]  dv_i;
   reg [7:0]  map_v, prev_map;
   reg [16:0] map_sum;
   reg        extra;
@@ -90,20 +92,23 @@ module hist_eq (
     end
   end
 
-  // ---------------- BSRAM #1: cnt_mem (256 x 19, count-only) ----------------
-  reg [18:0] cnt_mem [0:255];
-  reg [18:0] cnt_q;
+  // ---------------- BSRAM #1: cnt_mem (256 x 16 SDPB, 3-clock read hold) ----------------
+  reg [15:0] cnt_mem [0:255];
+  reg [15:0] cnt_q;
   reg [7:0]  acc_bin;
-  reg        acc_pend;
+  reg [2:0]  acc_pipe;
 
-  wire       acc_rd_en = i_de && (state == S_IDLE) && !initing;
-  wire       acc_we    = acc_pend && (state == S_IDLE) && !initing;
-  wire       walk_clr  = (state == S_WR) && !extra;
-  wire       cnt_we    = initing || acc_we || walk_clr;
-  wire [7:0] cnt_waddr = initing ? init_i : (walk_clr ? w_idx : acc_bin);
-  wire [18:0] cnt_next = (&cnt_q) ? CNT_MAX : (cnt_q + 19'd1);
-  wire [18:0] cnt_wdata = (initing || walk_clr) ? 19'd0 : cnt_next;
-  wire [7:0] cnt_raddr = (state == S_IDLE) ? i_y : w_idx;
+  // Staggered 1/8 sampling across columns & rows: 38,400 samples/frame, 16-clock spacing
+  wire       sample_hit = (xc[2:0] == ln[2:0]);
+  wire       acc_issue  = i_de && sample_hit && (state == S_IDLE) && !initing;
+  wire       acc_hold   = (acc_pipe != 3'd0) && (state == S_IDLE);
+  wire       acc_we     = acc_pipe[2] && (state == S_IDLE) && !initing;
+  wire       walk_clr   = (state == S_WR) && !extra;
+  wire       cnt_we     = initing || acc_we || walk_clr;
+  wire [7:0] cnt_waddr  = initing ? init_i : (walk_clr ? w_idx : acc_bin);
+  wire [15:0] cnt_next  = (&cnt_q) ? CNT_MAX : (cnt_q + 16'd1);
+  wire [15:0] cnt_wdata = (initing || walk_clr) ? 16'd0 : cnt_next;
+  wire [7:0] cnt_raddr  = (state != S_IDLE) ? w_idx : (acc_hold ? acc_bin : i_y);
 
   always @(posedge clk) begin
     if (cnt_we) cnt_mem[cnt_waddr] <= cnt_wdata;
@@ -112,17 +117,19 @@ module hist_eq (
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      acc_pend <= 1'b0;
+      acc_pipe <= 3'd0;
       acc_bin  <= 8'd0;
-    end else if (acc_rd_en) begin
-      acc_pend <= 1'b1;
+    end else if (state != S_IDLE) begin
+      acc_pipe <= 3'd0;
+    end else if (acc_issue) begin
+      acc_pipe <= 3'b001;
       acc_bin  <= i_y;
     end else begin
-      acc_pend <= 1'b0;
+      acc_pipe <= {acc_pipe[1:0], 1'b0};
     end
   end
 
-  // ---------------- BSRAM #2: lut_bar_mem (256 x 12 = {bar4, map_v}) ----------------
+  // ---------------- BSRAM #2: lut_bar_mem (256 x 12 SDPB = {bar4, map_v}) ----------------
   reg [11:0] lut_bar_mem [0:255];
   reg [11:0] lut_q;
 
@@ -139,35 +146,35 @@ module hist_eq (
   end
 
   // ---------------- V-blank quiet timer & walk arithmetic ----------------
-  reg [12:0] qdc;
+  reg [11:0] qdc;
   reg        vs_req;
-  wire       walk_go = vs_req && qdc[12] && (state == S_IDLE) && (|pix_cnt);
+  wire       walk_go = vs_req && qdc[11] && (state == S_IDLE) && (|pix_cnt);
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      qdc    <= 13'd0;
+      qdc    <= 12'd0;
       vs_req <= 1'b0;
     end else begin
-      qdc <= i_de ? 13'd0 : ((qdc != 13'h1fff) ? (qdc + 13'd1) : qdc);
+      qdc <= i_de ? 12'd0 : ((qdc != 12'hfff) ? (qdc + 12'd1) : qdc);
       if (blank_start) vs_req <= 1'b1;
       else if (walk_go) vs_req <= 1'b0;
     end
   end
 
-  wire [19:0] rd_cnt  = {1'b0, cnt_q};
-  wire [19:0] cdf_nx  = cdf + rd_cnt;
-  wire [28:0] num_map = {1'b0, cdf_nx, 8'd0} - {9'd0, cdf_nx};  // cdf * 255
+  wire [16:0] rd_cnt  = {1'b0, cnt_q};
+  wire [16:0] cdf_nx  = cdf + rd_cnt;
+  wire [24:0] num_map = {cdf_nx, 8'd0} - {8'd0, cdf_nx};  // cdf * 255 (< 2^24)
 
-  wire [20:0] rem_nx = {dv_rem, dv_num[28]};
-  wire        ge     = (rem_nx >= {1'b0, dv_div});
-  wire [20:0] rem_su = ge ? (rem_nx - {1'b0, dv_div}) : rem_nx;
+  wire [17:0] rem_nx = {dv_rem, dv_num[24]};
+  wire        ge     = (rem_nx >= {2'd0, dv_div});
+  wire [17:0] rem_su = ge ? (rem_nx - {2'd0, dv_div}) : rem_nx;
 
-  reg [18:0] pk_cnt;
+  reg [15:0] pk_cnt;
   wire       pk_take = (state == S_LD) && !extra && (cnt_q > pk_cnt);
 
   always @(posedge clk or negedge rst_n) begin
-    if (!rst_n) pk_cnt <= 19'd0;
-    else if (walk_go) pk_cnt <= 19'd0;
+    if (!rst_n) pk_cnt <= 16'd0;
+    else if (walk_go) pk_cnt <= 16'd0;
     else if (pk_take) pk_cnt <= cnt_q;
   end
 
@@ -178,40 +185,41 @@ module hist_eq (
     if (!rst_n) begin
       state    <= S_IDLE;
       w_idx    <= 8'd0;
-      cdf      <= 20'd0;
-      pix_cnt  <= 20'd0;
+      cdf      <= 17'd0;
+      pix_cnt  <= 16'd0;
       o_pk_bin <= 8'd0;
       o_pk_tog <= 1'b0;
       o_thr    <= 8'h80;
       map_sum  <= 17'd0;
       extra    <= 1'b0;
-      dv_num   <= 29'd0;
-      dv_q     <= 29'd0;
-      dv_rem   <= 20'd0;
-      dv_div   <= 20'd1;
-      dv_i     <= 6'd0;
+      dv_num   <= 25'd0;
+      dv_q     <= 25'd0;
+      dv_rem   <= 17'd0;
+      dv_div   <= 16'd1;
+      dv_i     <= 5'd0;
       map_v    <= 8'd0;
       prev_map <= 8'd0;
     end else case (state)
       S_IDLE: begin
-        if (acc_we) pix_cnt <= pix_cnt + 20'd1;
+        if (acc_we) pix_cnt <= pix_cnt + 16'd1;
         if (walk_go) begin
           state    <= S_RD;
           w_idx    <= 8'd0;
-          cdf      <= 20'd0;
+          cdf      <= 17'd0;
           prev_map <= 8'd0;
           extra    <= 1'b0;
           map_sum  <= 17'd0;
         end
       end
       S_RD:  state <= S_RD2;
-      S_RD2: state <= S_LD;
+      S_RD2: state <= S_RD3;
+      S_RD3: state <= S_LD;
       S_LD: begin
-        dv_rem <= 20'd0;
-        dv_q   <= 29'd0;
+        dv_rem <= 17'd0;
+        dv_q   <= 25'd0;
         if (extra) begin
-          dv_num <= {4'd0, map_sum, 8'd0};
-          dv_div <= 20'd255;
+          dv_num <= {map_sum, 8'd0};
+          dv_div <= 16'd255;
           dv_i   <= DIV_N;
         end else begin
           cdf <= cdf_nx;
@@ -224,13 +232,13 @@ module hist_eq (
       end
       S_DIV: begin
         dv_num <= dv_num << 1;
-        dv_rem <= rem_su[19:0];
-        dv_q   <= {dv_q[27:0], ge};
-        if (dv_i == 6'd0) begin
+        dv_rem <= rem_su[16:0];
+        dv_q   <= {dv_q[23:0], ge};
+        if (dv_i == 5'd0) begin
           map_v <= {dv_q[6:0], ge};
           state <= S_WR;
         end else begin
-          dv_i <= dv_i - 6'd1;
+          dv_i <= dv_i - 5'd1;
         end
       end
       S_WR: begin
@@ -247,7 +255,7 @@ module hist_eq (
         end else begin
           o_thr    <= mean_thr;
           extra    <= 1'b0;
-          pix_cnt  <= 20'd0;
+          pix_cnt  <= 16'd0;
           o_pk_tog <= ~o_pk_tog;
           state    <= S_IDLE;
         end
@@ -256,7 +264,7 @@ module hist_eq (
     endcase
   end
 
-  // ---------------- Display readout (zero contention, clean 512..639 gutter) ----------------
+  // ---------------- Display readout (unconditional o_de prevents VFB frame stalls) ----------------
   reg       d1;
   reg       gutter_d1;
   reg [3:0] above_hi;
@@ -268,7 +276,7 @@ module hist_eq (
       gutter_d1 <= 1'b0;
       above_hi  <= 4'd0;
     end else begin
-      d1 <= i_de && (state == S_IDLE) && !initing;
+      d1 <= i_de;
       if (i_de) begin
         gutter_d1 <= xc[9];  // xc == 512..639 iff bit 9 is high
         above_hi  <= inv_ln[8:5];

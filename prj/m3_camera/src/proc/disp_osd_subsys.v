@@ -161,15 +161,14 @@ module disp_osd_subsys (
     end else begin
       de_d <= disp_de;
       vs_d <= syn_vs;
-      if (syn_vs && !vs_d) osd_y <= 10'd0;
-      if (disp_de) begin
-        if (!de_d) begin
-          osd_x <= 10'd0;
-          osd_y <= osd_y + 10'd1;
-        end else begin
-          osd_x <= osd_x + 10'd1;
-        end
+      if (syn_vs && !vs_d) begin
+        osd_y <= 10'd0;
+      end else if (de_d && !disp_de) begin
+        osd_y <= osd_y + 10'd1;
       end
+      // Clear osd_x during HBLANK so pixel 0 starts cleanly at 0 (no 2px left blue stripe)
+      if (!disp_de) osd_x <= 10'd0;
+      else          osd_x <= osd_x + 10'd1;
     end
   end
 
@@ -225,6 +224,8 @@ module disp_osd_subsys (
 
   reg       blk_v, bar_v, dig_v, flg_v, osd_v, fz_v, sp_v;
   reg       dgrp1_v, dgrp2_v, gutter_v;
+  reg       fb_de_d1, hs_d1, vs_d1, de_d1;
+  reg [15:0] fb_data_d1;
   reg [1:0] flg_sel;
 
   wire sp_valid_mode = ((mode_q >= 4'd5) && (mode_q <= 4'd9)) ||
@@ -236,25 +237,32 @@ module disp_osd_subsys (
       blk_v <= 1'b0; bar_v <= 1'b0; dig_v <= 1'b0; flg_v <= 1'b0;
       osd_v <= 1'b0; fz_v <= 1'b0; sp_v <= 1'b0;
       dgrp1_v <= 1'b0; dgrp2_v <= 1'b0; gutter_v <= 1'b0;
+      fb_de_d1 <= 1'b0; fb_data_d1 <= 16'd0;
+      hs_d1 <= 1'b1; vs_d1 <= 1'b1; de_d1 <= 1'b0;
       flg_sel <= 2'd0;
     end else begin
-      blk_v    <= blk_hit;
-      bar_v    <= bar_hit;
-      dig_v    <= digit_hit;
-      flg_v    <= flag_hit;
-      osd_v    <= osd_val;
-      fz_v     <= fz_q;
-      sp_v     <= sp_q;
-      dgrp1_v  <= g1;
-      dgrp2_v  <= g2;
-      gutter_v <= (osd_x >= 10'd640);
-      flg_sel  <= {fz_v, sp_shown};
+      blk_v      <= blk_hit;
+      bar_v      <= bar_hit;
+      dig_v      <= digit_hit;
+      flg_v      <= flag_hit;
+      osd_v      <= osd_val;
+      fz_v       <= fz_q;
+      sp_v       <= sp_q;
+      dgrp1_v    <= g1;
+      dgrp2_v    <= g2;
+      gutter_v   <= (osd_x >= 10'd640);
+      fb_de_d1   <= fb_de;
+      fb_data_d1 <= fb_data;
+      hs_d1      <= hs_dn[N-1];
+      vs_d1      <= vs_dn[N-1];
+      de_d1      <= disp_de;
+      flg_sel    <= {fz_v, sp_shown};
     end
   end
 
-  wire [23:0] fb_rgb = {fb_data[15:11], 3'd0, fb_data[10:5], 2'd0, fb_data[4:0], 3'd0};
-  // Gutter (x >= 640) stays clean blue; any late fb_de gap on left (x < 640) shows black, not blue
-  wire [23:0] rgb_img  = gutter_v ? 24'h0000ff : (fb_de ? fb_rgb : 24'h000000);
+  wire [23:0] fb_rgb = {fb_data_d1[15:11], 3'd0, fb_data_d1[10:5], 2'd0, fb_data_d1[4:0], 3'd0};
+  // Gutter (x >= 640) stays clean blue; active region (x < 640) stays black when fb_de_d1 == 0
+  wire [23:0] rgb_img  = gutter_v ? 24'h0000ff : (fb_de_d1 ? fb_rgb : 24'h000000);
   wire [23:0] dig_col  = dgrp2_v ? 24'hffe040 : (dgrp1_v ? 24'h00ffff : 24'heeeeee);
   wire [23:0] rgb_data = flg_v ? (flg_sel[1] ? (flg_sel[0] ? 24'hff0000 : 24'h00ffff)
                                              : (flg_sel[0] ? 24'hff00ff : 24'h181818)) :
@@ -267,9 +275,9 @@ module disp_osd_subsys (
       .I_rst_n(hdmi_arst_n),
       .I_serial_clk(serial_clk),
       .I_rgb_clk(pix_clk),
-      .I_rgb_vs(vs_dn[N-1]),
-      .I_rgb_hs(hs_dn[N-1]),
-      .I_rgb_de(de_dn[N-1]),
+      .I_rgb_vs(vs_d1),
+      .I_rgb_hs(hs_d1),
+      .I_rgb_de(de_d1),
       .I_rgb_r(rgb_data[23:16]),
       .I_rgb_g(rgb_data[15:8]),
       .I_rgb_b(rgb_data[7:0]),

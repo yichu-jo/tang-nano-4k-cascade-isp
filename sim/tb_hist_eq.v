@@ -155,6 +155,30 @@ module tb_hist_eq;
     repeat (8) @(posedge clk);
     cap_mode = 0;
 
+    // Also verify OV5640-style VSYNC pulse polarity (high during short pulse, 0 during active video)
+    wait_blank_walk(3);
+    i_vsync <= 1'b1;
+    repeat (200) @(posedge clk);
+    i_vsync <= 1'b0;
+    repeat (200) @(posedge clk);
+    for (y = 0; y < lines_arg; y = y + 1) begin
+      for (x = 0; x < 640; x = x + 1) begin
+        i_data <= frame_mem[y * 640 + x];
+        i_de   <= 1'b1;
+        @(posedge clk);
+        i_de   <= 1'b0;
+        @(posedge clk);
+      end
+      i_data <= 16'd0;
+      repeat (16) @(posedge clk);
+    end
+    wait_blank_walk(4);
+    if (o_pk_bin !== walk1_pk || o_thr !== walk1_thr) begin
+      $display("FAIL: OV5640 VSYNC pulse frame mismatch (%0d,%0d) != (%0d,%0d)",
+               o_pk_bin, o_thr, walk1_pk, walk1_thr);
+      $fatal(1);
+    end
+
     $fclose(fd_bar);
     $fclose(fd_eq);
 

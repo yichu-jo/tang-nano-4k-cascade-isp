@@ -168,9 +168,7 @@ def win3x3_golden(
 
         # Stage D: Sobel magnitude & Stage-C->D registered mag_ref update at c_eol
         res8 = np.zeros((h, width), dtype=np.int32)
-        gx_avg = 0
         gy_avg = 0
-        gy_en = 1
         mag_ref = 2040
         for r in range(h):
             line_pk = 0
@@ -178,31 +176,26 @@ def win3x3_golden(
                 gx_cur = int(gxa[r, c])
                 gy_cur = int(gya[r, c])
 
-                gxf = _s20(gx_cur << 8)
                 gyf = _s20(gy_cur << 8)
-                gxd = _s20(gxf - gx_avg)
                 gyd = _s20(gyf - gy_avg)
-                gxs = _s20((gxd >> 12) + ((gxd >> 11) & 1))
                 gys = _s20((gyd >> 12) + ((gyd >> 11) & 1))
 
-                gx_mean = (gx_avg >> 8) & 0x7FF
                 gy_floor = (gy_avg >> 8) & 0x7FF
-                gy_gate = (gx_mean << 2) + 32
                 gy_thr = gy_floor << 1
-                gy_use = (gy_cur - gy_thr) if (gy_en and gy_cur > gy_thr) else 0
+                gy_use = (gy_cur - gy_thr) if gy_cur > gy_thr else 0
                 mag = gx_cur + gy_use
 
                 eol_pk = line_pk
                 if c == width - 1:
                     eol_pk = mag if mag > line_pk else line_pk
-                    gy_en = 1 if gy_floor < gy_gate else 0
                 elif mag > line_pk:
                     line_pk = mag
 
-                gx_avg = _s20(gx_avg + gxs)
                 gy_avg = _s20(gy_avg + gys)
 
-                cut = 0xFFF if mag_ref < 96 else (mag_ref - (mag_ref >> 2))
+                q_ref = (mag_ref >> 2) & 0x3FF
+                cut_raw = 48 if q_ref < 48 else q_ref
+                cut = 0xFFF if mag_ref < 64 else cut_raw
                 mu = (mag - cut) if mag > cut else 0
                 mag_use = mu << 2
                 if mag_ref <= 45:
@@ -228,11 +221,15 @@ def win3x3_golden(
 
 
 def hist_eq_golden(frame_rgb565: np.ndarray | None = None, y_override: np.ndarray | None = None) -> dict:
-    """Bit-exact golden model for v3 100% full-pixel dual-BSRAM hist_eq.v."""
+    """Bit-exact golden model for v3.1 1/8 checkerboard-sampled dual-SDPB hist_eq.v."""
     y_img = y_override.astype(np.uint8) if y_override is not None else rgb565_to_y(frame_rgb565).astype(np.uint8)
-    counts = np.bincount(y_img.reshape(-1), minlength=256).astype(np.int64)
+    h, w = y_img.shape
+    rows = (np.arange(h) % 480)[:, None] & 7
+    cols = np.arange(w)[None, :] & 7
+    y_samp = y_img[rows == cols]
+    counts = np.bincount(y_samp.reshape(-1), minlength=256).astype(np.int64)
 
-    pix_cnt = int(y_img.size)
+    pix_cnt = int(y_samp.size)
     cdf = 0
     eq_map = np.zeros(256, dtype=np.uint8)
     bar4 = np.zeros(256, dtype=np.uint8)
