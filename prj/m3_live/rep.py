@@ -5,4 +5,4 @@ g = lambda p: (re.search(p, t) or type('x', (), {'group': lambda s, i: '?'})()).
 cls = re.search(r'CLS\s+\|\s+(\d+)/2304', open('impl/pnr/m3_live.rpt.txt').read()).group(1)
 print('%-26s CLS=%s SETUP=%s HOLD=%s mem_hclk=%s PIXCLK=%s' % (sys.argv[1], cls,
       g(r'Numbers of Setup Violated Endpoints (\d+)'), g(r'Numbers of Hold Violated Endpoints (\d+)'),
-      g(r'mem_hclk 79\.498\(MHz\) ([0-9.]+)'), g(r'PIXCLK 41\.667\(MHz\) ([0-9.]+)')), flush=True)
+      g(r'mem_hclk [0-9.]+\(MHz\) ([0-9.]+)'), g(r'PIXCLK [0-9.]+\(MHz\) ([0-9.]+)')), flush=True)

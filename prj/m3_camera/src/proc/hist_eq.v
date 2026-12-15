@@ -94,7 +94,7 @@ module hist_eq (
 
   // ---------------- BSRAM #1: cnt_mem (256 x 16 SDPB, 3-clock read hold) ----------------
   reg [15:0] cnt_mem [0:255];
-  reg [15:0] cnt_q;
+  reg [15:0] cnt_q, cnt_inc_r;
   reg [7:0]  acc_bin;
   reg [2:0]  acc_pipe;
 
@@ -107,7 +107,7 @@ module hist_eq (
   wire       cnt_we     = initing || acc_we || walk_clr;
   wire [7:0] cnt_waddr  = initing ? init_i : (walk_clr ? w_idx : acc_bin);
   wire [15:0] cnt_next  = (&cnt_q) ? CNT_MAX : (cnt_q + 16'd1);
-  wire [15:0] cnt_wdata = (initing || walk_clr) ? 16'd0 : cnt_next;
+  wire [15:0] cnt_wdata = (initing || walk_clr) ? 16'd0 : cnt_inc_r;
   wire [7:0] cnt_raddr  = (state != S_IDLE) ? w_idx : (acc_hold ? acc_bin : i_y);
 
   always @(posedge clk) begin
@@ -117,8 +117,9 @@ module hist_eq (
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      acc_pipe <= 3'd0;
-      acc_bin  <= 8'd0;
+      acc_pipe  <= 3'd0;
+      acc_bin   <= 8'd0;
+      cnt_inc_r <= 16'd0;
     end else if (state != S_IDLE) begin
       acc_pipe <= 3'd0;
     end else if (acc_issue) begin
@@ -126,6 +127,7 @@ module hist_eq (
       acc_bin  <= i_y;
     end else begin
       acc_pipe <= {acc_pipe[1:0], 1'b0};
+      if (acc_pipe[1]) cnt_inc_r <= cnt_next;
     end
   end
 
@@ -163,14 +165,14 @@ module hist_eq (
 
   wire [16:0] rd_cnt  = {1'b0, cnt_q};
   wire [16:0] cdf_nx  = cdf + rd_cnt;
-  wire [24:0] num_map = {cdf_nx, 8'd0} - {8'd0, cdf_nx};  // cdf * 255 (< 2^24)
+  wire [24:0] num_map = {cdf, 8'd0} - {8'd0, cdf};  // cdf * 255 (< 2^24)
 
   wire [17:0] rem_nx = {dv_rem, dv_num[24]};
   wire        ge     = (rem_nx >= {2'd0, dv_div});
   wire [17:0] rem_su = ge ? (rem_nx - {2'd0, dv_div}) : rem_nx;
 
   reg [15:0] pk_cnt;
-  wire       pk_take = (state == S_LD) && !extra && (cnt_q > pk_cnt);
+  wire       pk_take = (state == S_RD3) && (cnt_q > pk_cnt);
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) pk_cnt <= 16'd0;
@@ -213,7 +215,11 @@ module hist_eq (
       end
       S_RD:  state <= S_RD2;
       S_RD2: state <= S_RD3;
-      S_RD3: state <= S_LD;
+      S_RD3: begin
+        cdf <= cdf_nx;
+        if (pk_take) o_pk_bin <= w_idx;
+        state <= S_LD;
+      end
       S_LD: begin
         dv_rem <= 17'd0;
         dv_q   <= 25'd0;
@@ -222,8 +228,6 @@ module hist_eq (
           dv_div <= 16'd255;
           dv_i   <= DIV_N;
         end else begin
-          cdf <= cdf_nx;
-          if (pk_take) o_pk_bin <= w_idx;
           dv_num <= num_map;
           dv_div <= pix_cnt;  // walk_go guarantees pix_cnt != 0
           dv_i   <= DIV_N;

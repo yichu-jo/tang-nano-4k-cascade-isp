@@ -73,21 +73,23 @@ module win3x3 (
   wire erd9 = &{w00[0], w01[0], w02[0], w10[0], w11[0], w12[0], w20[0], w21[0], w22[0]};
   wire [7:0] ctr_tap = is_morph ? {w11[7:1], 1'b0} : w11;
 
-  reg [11:0] a_s9;
+  reg [9:0]  a_r0, a_r1, a_r2;
   reg [10:0] a_gxp, a_gxm, a_gyp, a_gym, a_cmid;
   reg        a_dil, a_erd, a_sl, a_eol, a_val;
   reg [7:0]  a_ctr;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      a_s9 <= 12'd0;
+      a_r0 <= 10'd0; a_r1 <= 10'd0; a_r2 <= 10'd0;
       a_gxp <= 11'd0; a_gxm <= 11'd0; a_gyp <= 11'd0; a_gym <= 11'd0; a_cmid <= 11'd0;
       a_dil <= 1'b0; a_erd <= 1'b0; a_sl <= 1'b0; a_eol <= 1'b0; a_val <= 1'b0;
       a_ctr <= 8'd0;
     end else begin
       a_val <= lb_valid;
       if (lb_valid) begin
-        a_s9   <= {2'd0, r0} + {2'd0, r1} + {2'd0, r2};
+        a_r0   <= r0;
+        a_r1   <= r1;
+        a_r2   <= r2;
         a_gxp  <= gxp;
         a_gxm  <= gxm;
         a_gyp  <= gyp;
@@ -102,12 +104,8 @@ module win3x3 (
     end
   end
 
-  // ---------------- Stage B: Box /9 (pure LUT CSD shift-add), Gauss /16, Sobel |gx| & |gy| ----------------
-  // (3641 / 32768) == (7282 / 65536) == 1/9 for s9 <= 2295; pure LUT avoids DSP PADD18/MULT18X18 issues
-  wire [14:0] x7     = {a_s9, 3'd0} - {3'd0, a_s9};
-  wire [17:0] x57    = {x7, 3'd0} + {6'd0, a_s9};
-  wire [14:0] box_hi = x7 + {6'd0, x57[17:9]};
-  wire [7:0]  box    = box_hi[14] ? 8'hff : box_hi[13:6];
+  // ---------------- Stage B: Sum 3x3 total, Gauss /16, Sobel |gx| & |gy| ----------------
+  wire [11:0] s9_sum = {2'd0, a_r0} + {2'd0, a_r1} + {2'd0, a_r2};
   wire [11:0] gsum   = {1'b0, a_gxp} + {1'b0, a_gxm} + {a_cmid, 1'b0};
   wire [7:0]  gauss  = gsum[11:4];
   wire signed [11:0] gxd_s = $signed({1'b0, a_gxp}) - $signed({1'b0, a_gxm});
@@ -115,19 +113,20 @@ module win3x3 (
   wire [10:0] gx_a   = gxd_s[11] ? (~gxd_s[10:0] + 11'd1) : gxd_s[10:0];
   wire [10:0] gy_a   = gyd_s[11] ? (~gyd_s[10:0] + 11'd1) : gyd_s[10:0];
 
-  reg [7:0]  b_box, b_gauss, b_ctr;
+  reg [11:0] b_s9;
+  reg [7:0]  b_gauss, b_ctr;
   reg [10:0] b_gxa, b_gya;
   reg        b_dil, b_erd, b_sl, b_eol, b_val;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      b_box <= 8'd0; b_gauss <= 8'd0; b_ctr <= 8'd0;
+      b_s9 <= 12'd0; b_gauss <= 8'd0; b_ctr <= 8'd0;
       b_gxa <= 11'd0; b_gya <= 11'd0;
       b_dil <= 1'b0; b_erd <= 1'b0; b_sl <= 1'b0; b_eol <= 1'b0; b_val <= 1'b0;
     end else begin
       b_val <= a_val;
       if (a_val) begin
-        b_box   <= box;
+        b_s9    <= s9_sum;
         b_gauss <= gauss;
         b_ctr   <= a_ctr;
         b_gxa   <= gx_a;
@@ -140,7 +139,12 @@ module win3x3 (
     end
   end
 
-  // ---------------- Stage C: Row-banding floor IIR + Sobel mag + line-peak update ----------------
+  // ---------------- Stage C: Box partial CSD terms + Row-banding floor IIR + Sobel mag ----------------
+  // Split (3641 / 32768) = (7 + 57/512) / 64 across Stage C (x7 & x57 parallel) and Stage D (final sum)
+  wire [14:0] x7_b  = {b_s9, 3'd0} - {3'd0, b_s9};
+  wire [17:0] x65_b = {b_s9, 6'd0} + {6'd0, b_s9};
+  wire [17:0] x57_b = x65_b - {3'd0, b_s9, 3'd0};
+
   reg signed [19:0] gy_avg;
   wire signed [19:0] gyf = {1'b0, b_gya, 8'd0};
   wire signed [19:0] gyd = gyf - gy_avg;
@@ -152,74 +156,91 @@ module win3x3 (
   wire [10:0] gy_use   = ({1'b0, b_gya} > gy_thr) ? (b_gya - gy_thr[10:0]) : 11'd0;
   wire [11:0] mag      = {1'b0, b_gxa} + {1'b0, gy_use};
 
-  reg [11:0] mag_ref, line_pk, c_pk;
-  wire [11:0] eol_pk = (mag > line_pk) ? mag : line_pk;
-  reg        c_eol;
-
-  wire signed [12:0] ref_d   = $signed({1'b0, c_pk}) - $signed({1'b0, mag_ref});
-  wire [11:0]        ref_abs = ref_d[12] ? (~ref_d[11:0] + 12'd1) : ref_d[11:0];
-  wire [7:0]         ref_stp = ref_abs[11:4];
+  reg [14:0] c_x7;
+  reg [8:0]  c_x57hi;
+  reg [7:0]  c_gauss, c_ctr;
+  reg [11:0] c_mag;
+  reg        c_dil, c_erd, c_sl, c_eol, c_val;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       gy_avg  <= 20'sd0;
-      mag_ref <= 12'd2040;
-      line_pk <= 12'd0;
-      c_pk    <= 12'd0;
-      c_eol   <= 1'b0;
-    end else begin
-      c_eol <= b_val && b_eol;
-      if (b_val) begin
-        gy_avg <= gy_avg + gys;
-        if (b_eol) begin
-          c_pk    <= eol_pk;
-          line_pk <= 12'd0;
-        end else if (mag > line_pk) begin
-          line_pk <= mag;
-        end
-      end
-      if (c_eol) begin
-        mag_ref <= ref_d[12] ? (mag_ref - {4'd0, ref_stp}) : (mag_ref + {4'd0, ref_stp});
-      end
-    end
-  end
-
-  reg [7:0]  c_box, c_gauss, c_ctr;
-  reg [11:0] c_mag;
-  reg        c_dil, c_erd, c_sl, c_val;
-
-  always @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
-      c_box <= 8'd0; c_gauss <= 8'd0; c_ctr <= 8'd0;
-      c_mag <= 12'd0;
-      c_dil <= 1'b0; c_erd <= 1'b0; c_sl <= 1'b0; c_val <= 1'b0;
+      c_x7    <= 15'd0; c_x57hi <= 9'd0;
+      c_gauss <= 8'd0;  c_ctr   <= 8'd0;
+      c_mag   <= 12'd0;
+      c_dil   <= 1'b0; c_erd <= 1'b0; c_sl <= 1'b0; c_eol <= 1'b0; c_val <= 1'b0;
     end else begin
       c_val <= b_val;
       if (b_val) begin
-        c_box   <= b_box;
+        gy_avg  <= gy_avg + gys;
+        c_x7    <= x7_b;
+        c_x57hi <= x57_b[17:9];
         c_gauss <= b_gauss;
         c_ctr   <= b_ctr;
         c_mag   <= mag;
         c_dil   <= b_dil;
         c_erd   <= b_erd;
         c_sl    <= b_sl;
+        c_eol   <= b_eol;
       end
     end
   end
 
-  // ---------------- Stage D: Dynamic Sobel cut/gain + neutral RGB565 output ----------------
-  // Quarter-peak floor (min 48) preserves room edges even when a bright light raises mag_ref
+  // Pipelined line-peak & H-blank Sobel threshold/gain pre-computation (off active pixel critical path)
+  reg [11:0] mag_ref, line_pk, c_pk, sob_cut;
+  reg [1:0]  sob_sh;
+  reg        d_eol, e_eol;
+
+  wire signed [12:0] ref_d   = $signed({1'b0, c_pk}) - $signed({1'b0, mag_ref});
+  wire [11:0]        ref_abs = ref_d[12] ? (~ref_d[11:0] + 12'd1) : ref_d[11:0];
+  wire [7:0]         ref_stp = ref_abs[11:4];
+
   wire [9:0]  q_ref   = mag_ref[11:2];
   wire [11:0] cut_raw = (q_ref < 10'd48) ? 12'd48 : {2'b00, q_ref};
-  wire [11:0] cut     = (mag_ref < 12'd64) ? 12'hfff : cut_raw;
-  wire [11:0] mu      = (c_mag > cut) ? (c_mag - cut) : 12'd0;
-  wire [13:0] mag_use = {mu, 2'b00};
-  wire [15:0] sc      = (mag_ref <= 12'd45)  ? (mag_use << 3) :
-                        (mag_ref <= 12'd181) ? (mag_use << 1) :
-                        (mag_ref <= 12'd724) ? (mag_use >> 1) : (mag_use >> 3);
-  wire [7:0]  sobel   = (sc > 16'd255) ? 8'hff : sc[7:0];
 
-  wire [7:0]  res8 = (mode == 4'd5) ? c_box   :
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      mag_ref <= 12'd2040;
+      line_pk <= 12'd0;
+      c_pk    <= 12'd0;
+      d_eol   <= 1'b0;
+      e_eol   <= 1'b0;
+      sob_cut <= 12'd510;
+      sob_sh  <= 2'd3;
+    end else begin
+      d_eol <= c_val && c_eol;
+      e_eol <= d_eol;
+      if (c_val) begin
+        if (c_eol) begin
+          c_pk    <= (c_mag > line_pk) ? c_mag : line_pk;
+          line_pk <= 12'd0;
+        end else if (c_mag > line_pk) begin
+          line_pk <= c_mag;
+        end
+      end
+      if (d_eol) begin
+        mag_ref <= ref_d[12] ? (mag_ref - {4'd0, ref_stp}) : (mag_ref + {4'd0, ref_stp});
+      end
+      if (e_eol) begin
+        sob_cut <= (mag_ref < 12'd64) ? 12'hfff : cut_raw;
+        sob_sh  <= (mag_ref <= 12'd45)  ? 2'd0 :
+                   (mag_ref <= 12'd181) ? 2'd1 :
+                   (mag_ref <= 12'd724) ? 2'd2 : 2'd3;
+      end
+    end
+  end
+
+  // ---------------- Stage D: Final Box /9 sum + Sobel scale + neutral RGB565 output ----------------
+  wire [14:0] box_hi = c_x7 + {6'd0, c_x57hi};
+  wire [7:0]  box    = box_hi[14] ? 8'hff : box_hi[13:6];
+
+  wire [11:0] mu  = (c_mag > sob_cut) ? (c_mag - sob_cut) : 12'd0;
+  wire [15:0] sc  = (sob_sh == 2'd0) ? {mu[10:0], 5'b00000} :
+                    (sob_sh == 2'd1) ? {1'b0, mu, 3'b000}   :
+                    (sob_sh == 2'd2) ? {3'b000, mu, 1'b0}   : {5'b00000, mu[11:1]};
+  wire [7:0]  sobel = (|sc[15:8]) ? 8'hff : sc[7:0];
+
+  wire [7:0]  res8 = (mode == 4'd5) ? box     :
                      (mode == 4'd6) ? c_gauss :
                      (mode == 4'd7) ? sobel   :
                      (mode == 4'd8) ? {8{c_dil}} :

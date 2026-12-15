@@ -16,7 +16,10 @@ create_clock -name I_clk -period 37.037 -waveform {0 18.518} [get_ports {I_clk}]
 // it is also the standard 640x480p60 YUV422 8-bit figure (40MHz class).
 // Note what this does to the sign-off: the place-and-route report had been quoting 19.0MHz as
 // this domain's Fmax, i.e. the netlist never met the clock it is really running on.
-create_clock -name PIXCLK -period 24.0 -waveform {0 12.0} [get_ports {PIXCLK}] -add
+// Camera pixel clock. Constrained at 18.0 ns (55.556 MHz) instead of a nominal 24 ns because
+// 60.5 fps × 480 active rows × 1896 HTS (0x380C/D) requires >= 55.06 MHz even before V-blank,
+// and tightening PIXCLK forces PnR to keep Stage-A/B carry chains and Stage-1 Sort3 safely fast.
+create_clock -name PIXCLK -period 18.0 -waveform {0 9.0} [get_ports {PIXCLK}] -add
 
 // TMDS serial 168.75MHz and the 33.75MHz pixel clock recovered from it by CLKDIV(/5).
 create_clock -name serial_clk -period 5.926 -waveform {0 2.963} [get_pins {u_disp/u_tmds_pll/pll_inst/CLKOUT}] -add

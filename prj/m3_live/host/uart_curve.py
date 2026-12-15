@@ -1,4 +1,4 @@
-# Telemetry v2 host: draw the FPGA's per-frame report as live curves + fault diagnostics.
+# Telemetry v3 host: draw the FPGA's per-frame report as live curves + fault diagnostics.
 #
 #   wiring:   FPGA pin 48 (O_uart_tx, 3.3V) -> module RXD,  board GND -> module GND
 #   install:  pip install pyserial matplotlib
@@ -68,12 +68,14 @@ def read_new(fh, pos: int) -> tuple[list[tuple], int]:
     return rows, pos
 
 
-def emit(ts, fps, peak, thr, mode, acc):
+def emit(ts, fps, peak, thr, mode, acc, pre=None):
     ts.append(acc[-1][0])
     fps.append(sum(r[6] for r in acc) / len(acc))
     peak.append(acc[-1][7])
     thr.append(acc[-1][8])
     mode.append(acc[-1][2])
+    if pre is not None:
+        pre.append(acc[-1][3])
 
 
 def main() -> None:
@@ -97,6 +99,7 @@ def main() -> None:
     peak = deque(maxlen=maxlen)
     thr = deque(maxlen=maxlen)
     mode = deque(maxlen=maxlen)
+    pre = deque(maxlen=maxlen)
     pos = 0
     n_ok = n_bad_pkt = n_drop = 0
     worst_drop = 0.0
@@ -107,22 +110,24 @@ def main() -> None:
     cur = None
 
     plt.ion()
-    fig, ax = plt.subplots(4, 1, sharex=True, figsize=(9, 7))
-    fig.canvas.manager.set_window_title("Tang Nano 4K live frame report (v2)")
+    fig, ax = plt.subplots(5, 1, sharex=True, figsize=(9, 8))
+    fig.canvas.manager.set_window_title("Tang Nano 4K live frame report (v3)")
     lines = []
     for a, label, ylim in (
         (ax[0], "fps", (0, 80)),
         (ax[1], "peak bin", (0, 256)),
         (ax[2], "thr", (0, 256)),
         (ax[3], "mode", (-0.5, 15.5)),
+        (ax[4], "pre", (-0.4, 3.4)),
     ):
         (ln,) = a.plot([], [], lw=0.9)
         a.set_ylabel(label)
         a.set_ylim(*ylim)
         a.grid(alpha=0.3)
         lines.append(ln)
+    ax[4].set_yticks([0, 1, 2, 3], ["P0", "P1", "P2", "P3"])
     ax[0].set_title("no packets yet")
-    ax[3].set_xlabel("seconds")
+    ax[4].set_xlabel("seconds")
 
     try:
         while True:
@@ -138,11 +143,11 @@ def main() -> None:
                 n_ok += 1
                 cur = r
                 if acc and r[0] - acc[0][0] >= DRAW_STEP:
-                    emit(ts, fps, peak, thr, mode, acc)
+                    emit(ts, fps, peak, thr, mode, acc, pre)
                     acc = []
                 acc.append(r)
             if acc and time.time() - t0 - acc[-1][0] > DRAW_STEP:
-                emit(ts, fps, peak, thr, mode, acc)
+                emit(ts, fps, peak, thr, mode, acc, pre)
                 acc = []
 
             now = time.time() - t0
@@ -153,6 +158,7 @@ def main() -> None:
                 lines[1].set_data(x, list(peak))
                 lines[2].set_data(x, list(thr))
                 lines[3].set_data(x, list(mode))
+                lines[4].set_data(x, list(pre))
                 ax[0].set_xlim(max(0.0, now - SPAN), max(SPAN, now))
                 fig.canvas.draw_idle()
                 fig.canvas.flush_events()

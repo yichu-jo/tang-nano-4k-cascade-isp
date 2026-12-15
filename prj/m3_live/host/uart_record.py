@@ -52,6 +52,19 @@ def decode_faults(mask: int) -> str:
     return "|".join(active) if active else "OK"
 
 
+def calc_seq_drops(prev_seq: int, seq: int, dt: float | None = None, fps: float = 60.0) -> int:
+    """Estimate dropped frames between two 8-bit sequence numbers, recovering >256-frame gaps via wall dt."""
+    mod_drops = (seq - prev_seq - 1) & 0xFF
+    if dt is None or dt <= 0:
+        return mod_drops
+    eff_fps = float(fps) if 1 <= fps <= 99 else 60.0
+    est_excess = dt * eff_fps - (mod_drops + 1)
+    if est_excess < 192.0:
+        return mod_drops
+    wraps = int((est_excess + 128.0) // 256.0)
+    return mod_drops + wraps * 256
+
+
 def take_packet_v1(buf: bytearray) -> tuple[bytes | None, int]:
     bad = 0
     while True:
@@ -119,6 +132,8 @@ def main() -> None:
     bad_crc = 0
     seq_drops = 0
     prev_seq: int | None = None
+    prev_t: float | None = None
+    prev_fps = 0
     ok_pkts = 0
 
     try:
@@ -153,8 +168,13 @@ def main() -> None:
                         out.write("%.3f,%d,-1,%d,0,0,0,0,0,%d,%d,%d\n" % (t, seq, pr, fault, bad_crc, seq_drops))
                     else:
                         if prev_seq is not None:
-                            seq_drops += (seq - prev_seq - 1) & 0xFF
+                            dt = (t - prev_t) if prev_t is not None else None
+                            eff_fps = f if 1 <= f <= 99 else (prev_fps if 1 <= prev_fps <= 99 else 60)
+                            seq_drops += calc_seq_drops(prev_seq, seq, dt=dt, fps=eff_fps)
                         prev_seq = seq
+                        prev_t = t
+                        if 1 <= f <= 99:
+                            prev_fps = f
                         out.write(
                             "%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n"
                             % (t, seq, m, pr, fl & 1, (fl >> 1) & 1, f, pk, th, fault, bad_crc, seq_drops)

@@ -53,7 +53,7 @@ module stage1_filter (
   wire [7:0] _unused_w21 = w21;
 
   // Register window outputs first so Sort3 reads FFs instead of raw BSRAM DO
-  reg        tap_d1, flush_d1, d1_val, d1_left, d1_split;
+  reg        tap_d1, flush_d1, d1_val, d1_split;
   reg [7:0]  d1_ctr;
   reg [9:0]  d1_corner, d1_edge;
 
@@ -63,14 +63,13 @@ module stage1_filter (
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       tap_d1 <= 1'b0; flush_d1 <= 1'b0;
-      d1_val <= 1'b0; d1_left <= 1'b0; d1_split <= 1'b0;
+      d1_val <= 1'b0; d1_split <= 1'b0;
       d1_ctr <= 8'd0; d1_corner <= 10'd0; d1_edge <= 10'd0;
     end else begin
       tap_d1   <= tap_en;
       flush_d1 <= flush_en;
       d1_val   <= lb_valid;
       if (lb_valid) begin
-        d1_left   <= lb_left;
         d1_split  <= split && lb_split_half;
         d1_ctr    <= w11;
         d1_corner <= g_corner;
@@ -91,13 +90,17 @@ module stage1_filter (
   reg [7:0] s1_min, s1_mid, s1_max;
   reg [7:0] s2_min, s2_mid, s2_max;
 
+  wire left_col_dup = lb_valid && lb_left;
+
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       s0_min <= 8'd0; s0_mid <= 8'd0; s0_max <= 8'd0;
       s1_min <= 8'd0; s1_mid <= 8'd0; s1_max <= 8'd0;
       s2_min <= 8'd0; s2_mid <= 8'd0; s2_max <= 8'd0;
     end else if (tap_d1) begin
-      s0_min <= s1_min; s0_mid <= s1_mid; s0_max <= s1_max;
+      s0_min <= left_col_dup ? s2_min : s1_min;
+      s0_mid <= left_col_dup ? s2_mid : s1_mid;
+      s0_max <= left_col_dup ? s2_max : s1_max;
       s1_min <= s2_min; s1_mid <= s2_mid; s1_max <= s2_max;
       s2_min <= col_min; s2_mid <= col_mid; s2_max <= col_max;
     end else if (flush_d1) begin
@@ -106,24 +109,20 @@ module stage1_filter (
     end
   end
 
-  wire [7:0] c0_min = d1_left ? s1_min : s0_min;
-  wire [7:0] c0_mid = d1_left ? s1_mid : s0_mid;
-  wire [7:0] c0_max = d1_left ? s1_max : s0_max;
-
-  // Stage A: column reductions + registered Gauss sums
-  wire [7:0] max_min01 = (c0_min >= s1_min) ? c0_min : s1_min;
+  // Stage A: column reductions directly from registered column FFs (eliminates 24-bit d1_left mux)
+  wire [7:0] max_min01 = (s0_min >= s1_min) ? s0_min : s1_min;
   wire [7:0] max_min   = (max_min01 >= s2_min) ? max_min01 : s2_min;
 
-  wire [7:0] min_min01 = (c0_min <= s1_min) ? c0_min : s1_min;
+  wire [7:0] min_min01 = (s0_min <= s1_min) ? s0_min : s1_min;
   wire [7:0] erd_min   = (min_min01 <= s2_min) ? min_min01 : s2_min;
 
-  wire [7:0] min_max01 = (c0_max <= s1_max) ? c0_max : s1_max;
+  wire [7:0] min_max01 = (s0_max <= s1_max) ? s0_max : s1_max;
   wire [7:0] min_max   = (min_max01 <= s2_max) ? min_max01 : s2_max;
 
-  wire m01 = (c0_mid <= s1_mid);
-  wire m02 = (c0_mid <= s2_mid);
+  wire m01 = (s0_mid <= s1_mid);
+  wire m02 = (s0_mid <= s2_mid);
   wire m12 = (s1_mid <= s2_mid);
-  wire [7:0] mid_tri = (m01 ^ m02) ? c0_mid : ((m01 ^ m12) ? s2_mid : s1_mid);
+  wire [7:0] mid_tri = (m01 ^ m02) ? s0_mid : ((m01 ^ m12) ? s2_mid : s1_mid);
 
   reg [7:0] bp_y1;
   reg       bp_de1;

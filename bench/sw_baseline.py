@@ -1,4 +1,4 @@
-"""Reproducible 640x480 NumPy CPU baseline benchmark for the 15 FPGA modes.
+"""Reproducible 640x480 NumPy CPU baseline benchmark for v3 FPGA ISP operators & cascades.
 
 Runs vectorized NumPy implementations of the same algorithms on a 640x480 RGB565
 synthetic frame and reports mean/p95/p99 frame times, jitter (std), and throughput.
@@ -109,8 +109,8 @@ def op_gauss_3x3(frame: np.ndarray) -> np.ndarray:
     return y_to_rgb565(out_y)
 
 
-def op_sobel_adaptive(frame: np.ndarray) -> np.ndarray:
-    y = rgb565_to_y_vec(frame).astype(np.int32)
+def _sobel_from_y(y_u8: np.ndarray) -> np.ndarray:
+    y = y_u8.astype(np.int32)
     w00, w01, w02, w10, w11, w12, w20, w21, w22 = _win3x3_slices(y)
     gx = np.abs((w02 + (w12 << 1) + w22) - (w00 + (w10 << 1) + w20))
     gy = np.abs((w20 + (w21 << 1) + w22) - (w00 + (w01 << 1) + w02))
@@ -135,17 +135,40 @@ def op_sobel_adaptive(frame: np.ndarray) -> np.ndarray:
     return y_to_rgb565(out_y)
 
 
-def op_dilate_3x3(frame: np.ndarray) -> np.ndarray:
-    y = rgb565_to_y_vec(frame)
-    thr = int(np.mean(y[:, ::8]))
-    yb = np.where(y >= thr, np.uint8(255), np.uint8(0))
+def _median_3x3_y(y_u8: np.ndarray) -> np.ndarray:
+    yp = np.pad(y_u8, 1, mode="symmetric")
+    stack = np.stack(_win3x3_slices(yp), axis=0)
+    return np.partition(stack, 4, axis=0)[4]
+
+
+def _erode_gray_3x3_y(y_u8: np.ndarray) -> np.ndarray:
+    yp = np.pad(y_u8, 1, mode="symmetric")
+    w = _win3x3_slices(yp)
+    m = w[0]
+    for arr in w[1:]:
+        m = np.minimum(m, arr)
+    return m
+
+
+def _dilate_bin_3x3_y(yb: np.ndarray) -> np.ndarray:
     w = _win3x3_slices(yb)
     m = w[0]
     for arr in w[1:]:
         m = np.maximum(m, arr)
-    out_y = np.zeros_like(y, dtype=np.uint8)
+    out_y = np.zeros_like(yb, dtype=np.uint8)
     out_y[2:, 2:] = m
-    return y_to_rgb565(out_y)
+    return out_y
+
+
+def op_sobel_adaptive(frame: np.ndarray) -> np.ndarray:
+    return _sobel_from_y(rgb565_to_y_vec(frame))
+
+
+def op_dilate_3x3(frame: np.ndarray) -> np.ndarray:
+    y = rgb565_to_y_vec(frame)
+    thr = int(np.mean(y[:, ::8]))
+    yb = np.where(y >= thr, np.uint8(255), np.uint8(0))
+    return y_to_rgb565(_dilate_bin_3x3_y(yb))
 
 
 def op_erode_3x3(frame: np.ndarray) -> np.ndarray:
@@ -170,6 +193,21 @@ def op_hist_eq(frame: np.ndarray) -> np.ndarray:
     return y_to_rgb565(eq_map[y])
 
 
+def op_median_3x3(frame: np.ndarray) -> np.ndarray:
+    return y_to_rgb565(_median_3x3_y(rgb565_to_y_vec(frame)))
+
+
+def op_p2_sobel(frame: np.ndarray) -> np.ndarray:
+    return _sobel_from_y(_median_3x3_y(rgb565_to_y_vec(frame)))
+
+
+def op_p3_opening(frame: np.ndarray) -> np.ndarray:
+    s1 = _erode_gray_3x3_y(rgb565_to_y_vec(frame))
+    thr = int(np.mean(s1[:, ::8]))
+    yb = np.where(s1 >= thr, np.uint8(255), np.uint8(0))
+    return y_to_rgb565(_dilate_bin_3x3_y(yb))
+
+
 def benchmark() -> None:
     frame = make_test_frame()
     ops = [
@@ -183,6 +221,9 @@ def benchmark() -> None:
         ("08 Dilate 3x3", op_dilate_3x3),
         ("09 Erode 3x3", op_erode_3x3),
         ("10/11 Hist + CDF Eq", op_hist_eq),
+        ("Stage-1 P2 Median 3x3", op_median_3x3),
+        ("v3 Cascade P2+07 (Median -> Sobel)", op_p2_sobel),
+        ("v3 Cascade P3+08 (Morph Opening)", op_p3_opening),
     ]
 
     warmup = 5
@@ -222,8 +263,8 @@ def benchmark() -> None:
         [
             "",
             "## Interpretation & Methodology Boundary",
-            "- **What this proves**: Even on a desktop x86 CPU running vectorized NumPy, window/histogram modes show millisecond-level execution latency and OS scheduling jitter (`p99` tail), whereas the 4K-LUT FPGA processes pixels deterministically on the fly at line rate (`60-61 fps`, <= 1 frame buffering boundary) with zero OS jitter.",
-            "- **What this does NOT claim**: Desktop NumPy (single-process Python wrapper + C vector loops) is not an apples-to-apples energy/cost baseline against an embedded MCU/SoC, and `op_sobel_adaptive` approximates the RTL's per-pixel IIR tracker with vectorized frame/line reductions. Therefore we report raw latency, jitter, and FPS directly rather than inflating a marketing speedup factor.",
+            "- **What this proves**: Even on a desktop x86 CPU running vectorized NumPy, window, median, and dual-stage cascade modes (`P2+07` Median -> Sobel, `P3+08` Morph Opening) show multi-millisecond execution latency and OS scheduling jitter (`p99` tail), whereas the v3 dual-stage 4K-LUT FPGA processes cascading 3x3 neighborhoods deterministically on the fly at line rate (`60-61 fps`, <= 1 frame buffering boundary) with zero OS jitter.",
+            "- **What this does NOT claim**: Desktop NumPy (single-process Python wrapper + C vector loops) is not an apples-to-apples energy/cost baseline against an embedded MCU/SoC, `op_median_3x3` uses `np.partition` rather than an open-loop C sort network, and `op_sobel_adaptive` approximates the RTL's per-pixel IIR tracker with vectorized frame/line reductions. Therefore we report raw latency, jitter, and FPS directly rather than inflating a marketing speedup factor.",
         ]
     )
 

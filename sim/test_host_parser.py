@@ -11,6 +11,7 @@ sys.path.insert(0, str(HOST_DIR))
 from uart_curve import read_new  # noqa: E402
 from uart_record import (  # noqa: E402
     bcd,
+    calc_seq_drops,
     crc8_smbus,
     decode_faults,
     take_packet_v1,
@@ -106,3 +107,12 @@ def test_read_new_incremental_v3_v2_and_v1(tmp_path: Path) -> None:
     with csv_v3.open("rb") as fh:
         rows3, _ = read_new(fh, 0)
         assert rows3 == [(0.017, 5, 8, 3, 0, 1, 60, 18, 64, 0, 0, 0)]
+
+
+def test_calc_seq_drops_handles_wraps_and_long_gaps() -> None:
+    assert calc_seq_drops(10, 11, dt=0.017, fps=60) == 0
+    assert calc_seq_drops(255, 0, dt=0.017, fps=60) == 0
+    assert calc_seq_drops(250, 2, dt=0.133, fps=60) == 7
+    assert calc_seq_drops(10, 11, dt=2.50, fps=60) == 0
+    assert calc_seq_drops(10, 11, dt=4.30, fps=60) == 256
+    assert calc_seq_drops(100, 88, dt=12.52, fps=60) == 755
