@@ -11,8 +11,6 @@ import sys
 import time
 from collections import deque
 
-import matplotlib.pyplot as plt
-
 FAULT_NAMES = (
     (0x01, "VIN_OVF"),
     (0x02, "VOUT_UDF"),
@@ -108,6 +106,8 @@ def main() -> None:
     last_draw = last_print = 0.0
     prev_n, prev_t = 0, 0.0
     cur = None
+
+    import matplotlib.pyplot as plt
 
     plt.ion()
     fig, ax = plt.subplots(5, 1, sharex=True, figsize=(9, 8))

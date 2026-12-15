@@ -390,6 +390,7 @@ def test_telemetry_v2_end_to_end() -> None:
         "tb_telemetry_v2",
         [
             SIM_DIR / "tb_telemetry_v2.v",
+            RTL_ROOT / "proc" / "telemetry_subsys.v",
             RTL_ROOT / "proc" / "crc8.v",
             RTL_ROOT / "proc" / "uart_tx.v",
         ],

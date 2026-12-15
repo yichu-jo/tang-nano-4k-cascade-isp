@@ -19,8 +19,6 @@ import argparse
 import sys
 import time
 
-import serial
-
 BAUD = 115200
 PLEN_V1 = 6
 PLEN_V2 = 8
@@ -116,6 +114,8 @@ def main() -> None:
     parser.add_argument("csv", nargs="?", default="uart_record.csv")
     parser.add_argument("--v1", action="store_true", help="Decode legacy 6-byte 0xA5/XOR stream")
     args = parser.parse_args()
+
+    import serial
 
     ser = serial.Serial(args.port, BAUD, timeout=0.05)
     # newline="\n" matters: uart_curve.py tracks its read position in bytes.

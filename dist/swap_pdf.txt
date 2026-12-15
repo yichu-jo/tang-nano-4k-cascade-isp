@@ -1,7 +1,0 @@
-判据全部通过，开始换件。
-旧版留档 -> D:/qoderproject/qiansai/archive_desktop/技术文档_20261031_Word版_串口口径未补.pdf（nlink=3）
-report/技术文档_v1.pdf 已替换：字节=3074016 md5=756c2274e5f5d8ecec62fa91266c08b7
-提交件重建：nlink=2 md5=756c2274e5f5d8ecec62fa91266c08b7 一致=True
-清单已更新：md5 a3edd7cb93f9644ab74687d714a41859 -> 756c2274e5f5d8ecec62fa91266c08b7，字节 2398860 -> 3074016
-删除临时件 D:/qoderproject/qiansai/report/_old.pdf
-删除临时件 D:/qoderproject/qiansai/report/_new.pdf

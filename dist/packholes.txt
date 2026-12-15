@@ -1,5 +1,0 @@
-packaged uart_log files: 12 ; holes >= 1.0 s: 964 ; clean(after 60/61, no zero in next5): 963
-files containing fps=0 rows: {'uart_log_20261027_200126.csv': 21}
-exceptions (2):
-uart_log_20261027_200126.csv idx 8768 dt 1.01  before(m=2 fps=60) after(m=0 fps=0)
-MODE-TO-ZERO uart_log_20261027_200126.csv idx 8768 dt 1.01 m 2->0 fps_after=0

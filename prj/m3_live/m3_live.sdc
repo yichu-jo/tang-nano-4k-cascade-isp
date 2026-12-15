@@ -49,7 +49,7 @@ set_clock_groups -asynchronous -group [get_clocks {I_clk}] -group [get_clocks {s
 // that reference names its CLKDIV output.  Inside each group the paths stay timed, including
 // serial_clk -> pix_clk, which genuinely is a /5 of the same PLL.
 // v3 refactored both 3x3 stages into shallow single-cycle pipelines so no multicycle overrides
-// are required on PIXCLK (24.0 ns = 41.667 MHz).
+// are required on PIXCLK (18.0 ns = 55.556 MHz).
 create_clock -name mem_gclk -period 6.289 -waveform {0 3.145} [get_pins {u_mem_pll/pllvr_inst/CLKOUT}] -add
 create_clock -name mem_fclk -period 12.579 -waveform {0 6.289} [get_pins {u_mem_pll/pllvr_inst/CLKOUTD}] -add
 create_clock -name mem_hclk -period 12.579 -waveform {0 6.289} [get_pins {u_hpram/u_hpram_top/clkdiv/CLKOUT}] -add
