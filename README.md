@@ -6,6 +6,10 @@
 - **`feat/v2-engineering` 分支**：面向企业工程标准的重构演进版（自动化 RTL 仿真与 CI、X 态清零、分时钟域复位与 PLL 抗抖动、自适应形态学、VFB/PLL 故障监测 + CRC-8/帧序号遥测、640×480 软件基线对照）。
 - **`feat/v3-cascade-isp` 分支（当前）**：零成本双级联 ISP 与时序收敛升级版——利用单 BSRAM 轮转行缓存（`linebuf_3x3` 将原 3×3 模块从 3 BSRAM 压至 1 BSRAM）与共用 `10ms` 分频器 `dual_key_ctrl`，在不更换 Tang Nano 4K（4608 LUT / 10 BSRAM）的前提下腾出片上存储与逻辑空间，实现 **Stage-1 前置 3×3 滤波（`P0~P3`：Bypass / Gauss / 13-CAS 精确中值 / 灰度腐蚀）→ Stage-2 全功能处理（`01~11`，支持 `P2+07` 去噪边缘、`P3+08` 形态学开运算）**、双 BSRAM 低毛刺直方图均衡（`hist_eq`）、OSD 左边界钳位修复与 **`PIXCLK` 60.971 MHz（满足 ≥55 MHz DVP 实测速率）全时钟 0 违例收敛**。
 
+![Tang Nano 4K v3 Hardware Showcase](./docs/figs/v3_hardware_showcase.jpg)
+
+> **实机 HDMI 800×480@60 屏摄四宫格**：**(a)** `P2+07` 13-CAS 精确中值级联自适应 Sobel（右侧 6 绿块全亮 + `07 / 60 fps / P2` 三行复用字模 HUD）；**(b)** `PIXCLK` 收紧至 `18.0 ns`（Fmax `60.971 MHz`）深流水收敛后的 `05` 档 3×3 均值滤波（原欠约束轮廓白噪环彻底消除）；**(c)** `08` 档单 BSRAM `{y[7:1], bin}` 位打包分屏与冻结复合态（左半屏 7-bit 中性灰度、右半屏自适应二值膨胀，红色复合标志格）；**(d)** `10` 档双 BSRAM 乒乓解耦 256 桶实时直方图（右 128 列洁净黑边）。
+
 ---
 
 ## 1. 系统架构与数据流
@@ -95,11 +99,17 @@
 | **`mem_hclk` 实际 Fmax** | 79.760 MHz (+0.33%) | **80.769 MHz (+1.60%)** | **79.797 MHz**（需求 79.498，最差 Setup 余量 `+0.047 ns`） |
 | **`I_clk` / `pix_clk` Fmax** | 75.596 / 48.584 MHz | 70.869 / 46.816 MHz | **83.131 / 44.062 MHz** |
 
+### RTL 位精确级联仿真对比（5% 椒盐噪声注入，`iverilog` + Python Golden Model）
+
+![v3 Cascade RTL Simulation Verification](./docs/figs/v3_sim_cascade.png)
+
+> 由 `pytest -v sim/` 自动编译 `isp_cascade_subsys.v` 并在 5% 椒盐噪声合成帧下跑出的真实 RTL 输出：可直观对比单级 `P0+07`（椒盐噪点被 Sobel 梯度放大淹没目标边缘）与双级联 **`P2+07`（Stage-1 13-CAS 中值滤除椒盐后恢复纯净方框边缘）** 及 **`P3+08`（先灰度腐蚀再二值膨胀的形态学开运算）**。
+
 ---
 
 ## 4. 软件基线对比（640×480）
 
-在同源 640×480 RGB565 测试帧下运行 [bench/sw_baseline.py](bench/sw_baseline.py)（Intel 24 逻辑核桌面 CPU + Python 3.14 / NumPy 2.5.4，完整 13 项与口径边界见 [bench/benchmark_results.md](bench/benchmark_results.md)）：
+在同源 640×480 RGB565 测试帧下运行 [bench/sw_baseline.py](./bench/sw_baseline.py)（Intel 24 逻辑核桌面 CPU + Python 3.14 / NumPy 2.5.4，完整 13 项与口径边界见 [bench/benchmark_results.md](./bench/benchmark_results.md)）：
 - 常规算子：`07 Sobel Adaptive` 平均 **13.711 ms（p99 14.934 ms，72.9 fps）**，`05 Mean 3x3` 平均 **9.897 ms（101.0 fps）**，`10/11 Hist+CDF Eq` 平均 **7.180 ms（139.3 fps）**；
 - v3 新增精确中值与级联算子：单独 **`Stage-1 P2 Median 3x3` 需 25.193 ms（p99 33.060 ms，39.7 fps）**，级联 **`P2+07 (Median -> Sobel)` 需 35.918 ms（p99 50.078 ms，std 4.322 ms，仅 27.8 fps，已掉出 60 fps 实时线）**，**`P3+08 (Morph Opening)` 需 8.134 ms（p99 13.664 ms，122.9 fps）**；
 - 本 4K-LUT FPGA 通过双级联行缓冲流水线，在 **像素流入同时完成 `P2+07` / `P3+08` 等全档位算子，稳定输出 60~61 fps**（帧缓存边界 ≤ 1 帧、零 OS 调度抖动）。
@@ -127,16 +137,17 @@ python prj/m3_live/host/uart_curve.py COM7
 
 ## 6. 仓库目录导航
 
-- [prj/m3_live/](prj/m3_live/)：权威工程配置（`.gprj`/`.cst`/`.sdc`/`build.tcl`）、上位机 `host/` 与实测 CSV 日志。
-- [prj/m3_camera/src/](prj/m3_camera/src/)：全部自研 RTL（`top_m3.v`、`cam/`、`proc/`）与官方 IP。
-- [sim/](sim/)：Icarus Verilog 测试平台、Python 位精确 Golden Model、主机解析单测与可视化输出。
-- [bench/](bench/)：640×480 软件基线测试脚本与实测报告。
-- [report/](report/)：技术文档与 [项目复盘与简历_企业版.md](report/项目复盘与简历_企业版.md)。
-- [提交件/](提交件/)：竞赛原始提交成品归档（保持 `v1.0-b68-competition` 口径不动）。
+- [prj/m3_live/](./prj/m3_live/)：权威工程配置（`.gprj`/`.cst`/`.sdc`/`build.tcl`）、上位机 `host/` 与实测 CSV 日志。
+- [prj/m3_camera/src/](./prj/m3_camera/src/)：全部自研 RTL（`top_m3.v`、`cam/`、`proc/`）与官方 IP。
+- [sim/](./sim/)：Icarus Verilog 测试平台、Python 位精确 Golden Model、主机解析单测与可视化输出。
+- [bench/](./bench/)：640×480 软件基线测试脚本与实测报告。
+- [report/](./report/)：技术文档与 [项目复盘与简历_企业版.md](./report/%E9%A1%B9%E7%9B%AE%E5%A4%8D%E7%9B%98%E4%B8%8E%E7%AE%80%E5%8E%86_%E4%BC%81%E4%B8%9A%E7%89%88.md)。
+- [docs/figs/](./docs/figs/)：`v3` 实机上板 HDMI 屏摄四宫格与 RTL 位精确级联仿真对比图。
+- [提交件/](./%E6%8F%90%E4%BA%A4%E4%BB%B6/)：竞赛原始提交成品归档（保持 `v1.0-b68-competition` 口径不动，本地留档不入库）。
 
 ---
 
 ## 7. 已知边界与验证状态
-- **上板验证口径**：对 `win3x3` / `stage1_filter` / `hist_eq` 实施深流水重构并将 `PIXCLK` 约束由 `24 ns` 收紧至 `18.0 ns` 后，当前码流 [m3_live.fs](prj/m3_live/impl/pnr/m3_live.fs)（MD5 `e27d9334447b3d5699ec7ffab1110e5c`）已完成 **19/19 `pytest` 回归** 与 **60.971 MHz Fmax / 0 违例** STA 签收；上板实拍已全部通过 `00~11`、`13~15`（原 `05` 档轮廓白噪环已消除）、`P0~P3`、`P2+07` / `P3+08` 级联、冻结/分屏、左界黑边与 `KEY1` ≥2.4s 软复位，并完成 `embFlash Erase, Program, Verify` 固化及断电 ≥5 s 上电自启动验收。`v3` UART 扩展帧编解码与 5 子图解析已通过仿真和主机单测验证；因当前 Pin 48 串口排针未焊接、手按接触易断触，未将含物理断触的调试抓包入库，连续 `115200` 无丢包基线以仓内 [uart_b66_clean_54s.csv](prj/m3_live/evidence/uart_b66_clean_54s.csv) 为准（焊牢排针后可用 [uart_curve.py](prj/m3_live/host/uart_curve.py) 随时补录 `v3` 长时曲线）。
+- **上板验证口径**：对 `win3x3` / `stage1_filter` / `hist_eq` 实施深流水重构并将 `PIXCLK` 约束由 `24 ns` 收紧至 `18.0 ns` 后，当前码流 [m3_live.fs](./prj/m3_live/impl/pnr/m3_live.fs)（MD5 `e27d9334447b3d5699ec7ffab1110e5c`）已完成 **19/19 `pytest` 回归** 与 **60.971 MHz Fmax / 0 违例** STA 签收；上板实拍已全部通过 `00~11`、`13~15`（原 `05` 档轮廓白噪环已消除）、`P0~P3`、`P2+07` / `P3+08` 级联、冻结/分屏、左界黑边与 `KEY1` ≥2.4s 软复位，并完成 `embFlash Erase, Program, Verify` 固化及断电 ≥5 s 上电自启动验收。`v3` UART 扩展帧编解码与 5 子图解析已通过仿真和主机单测验证；因当前 Pin 48 串口排针未焊接、手按接触易断触，未将含物理断触的调试抓包入库，连续 `115200` 无丢包基线以仓内 [uart_b66_clean_54s.csv](./prj/m3_live/evidence/uart_b66_clean_54s.csv) 为准（焊牢排针后可用 [uart_curve.py](./prj/m3_live/host/uart_curve.py) 随时补录 `v3` 长时曲线）。
 - **仍受器件余量限制**：CLS 已达 99%（2272/2304）、BSRAM 10/10，且无空闲 3.3V GPIO（Pin 13 为 1.8V Bank），故当前未在 Tang Nano 4K 上强行加 `uart_rx` 下行控制或真乒乓双缓冲。
 - **VFB 写侧无反压（Backpressure）**：已消除“静默丢失不可观测”的盲区（一旦 `O_vin0_fifo_full` 置高即通过 UART `fault[0]` 告警），但受限于厂商加密 VFB 接口本身无 `ready` 信号，若向 Tang Primer 20K / Zynq 迁移，建议升级为全 AXI4-Stream 级联流水线 + DDR3 真双缓冲。
