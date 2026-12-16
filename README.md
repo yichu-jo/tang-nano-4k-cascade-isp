@@ -1,5 +1,7 @@
 # FPGA 实时图像预处理与自诊断视觉前端系统（Tang Nano 4K）
 
+[![RTL Regression CI](https://github.com/yichu-jo/tang-nano-4k-cascade-isp/actions/workflows/ci.yml/badge.svg?branch=feat/v3-cascade-isp)](https://github.com/yichu-jo/tang-nano-4k-cascade-isp/actions/workflows/ci.yml)
+
 > 基于高云 **GW1NSR-LV4CQN48PC6/I5**（4608 LUT / 10 BSRAM / SiP 内嵌 64 Mbit HyperRAM）的实时机器视觉前端：完成 **OV5640 采集 → 写侧硬件图像预处理 → SiP HyperRAM 帧缓冲 → 800×480 HDMI + OSD 输出 → UART CRC-8 遥测与故障自诊断** 全链路。
 
 - **`main` 分支 / Tag `v1.0-b68-competition`**：竞赛最终交付基线（build 68）。
