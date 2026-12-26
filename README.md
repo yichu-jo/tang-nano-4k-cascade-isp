@@ -1,12 +1,12 @@
 # FPGA 实时图像预处理与自诊断视觉前端系统（Tang Nano 4K）
 
-[![RTL Regression CI](https://github.com/yichu-jo/tang-nano-4k-cascade-isp/actions/workflows/ci.yml/badge.svg?branch=feat/v3-cascade-isp)](https://github.com/yichu-jo/tang-nano-4k-cascade-isp/actions/workflows/ci.yml)
+[![RTL Regression CI](https://github.com/yichu-jo/tang-nano-4k-cascade-isp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yichu-jo/tang-nano-4k-cascade-isp/actions/workflows/ci.yml)
 
 > 基于高云 **GW1NSR-LV4CQN48PC6/I5**（4608 LUT / 10 BSRAM / SiP 内嵌 64 Mbit HyperRAM）的实时机器视觉前端：完成 **OV5640 采集 → 写侧硬件图像预处理 → SiP HyperRAM 帧缓冲 → 800×480 HDMI + OSD 输出 → UART CRC-8 遥测与故障自诊断** 全链路。
 
-- **`main` 分支 / Tag `v1.0-b68-competition`**：竞赛最终交付基线（build 68）。
-- **`feat/v2-engineering` 分支**：面向企业工程标准的重构演进版（自动化 RTL 仿真与 CI、X 态清零、分时钟域复位与 PLL 抗抖动、自适应形态学、VFB/PLL 故障监测 + CRC-8/帧序号遥测、640×480 软件基线对照）。
-- **`feat/v3-cascade-isp` 分支（当前）**：零成本双级联 ISP 与时序收敛升级版——利用单 BSRAM 轮转行缓存（`linebuf_3x3` 将原 3×3 模块从 3 BSRAM 压至 1 BSRAM）与共用 `10ms` 分频器 `dual_key_ctrl`，在不更换 Tang Nano 4K（4608 LUT / 10 BSRAM）的前提下腾出片上存储与逻辑空间，实现 **Stage-1 前置 3×3 滤波（`P0~P3`：Bypass / Gauss / 13-CAS 精确中值 / 灰度腐蚀）→ Stage-2 全功能处理（`01~11`，支持 `P2+07` 去噪边缘、`P3+08` 形态学开运算）**、双 BSRAM 低毛刺直方图均衡（`hist_eq`）、OSD 左边界钳位修复与 **`PIXCLK` 60.971 MHz（满足 ≥55 MHz DVP 实测速率）全时钟 0 违例收敛**。
+- **Tag `v1.0-b68-competition`**：竞赛最终交付基线（build 68）。
+- **Tag `v2.0-engineering`（分支 `feat/v2-engineering`）**：面向企业工程标准的重构演进版（自动化 RTL 仿真与 CI、X 态清零、分时钟域复位与 PLL 抗抖动、自适应形态学、VFB/PLL 故障监测 + CRC-8/帧序号遥测、640×480 软件基线对照）。
+- **`main` 分支 / Tag `v3.0-cascade-isp`（当前）**：零成本双级联 ISP 与时序收敛升级版——利用单 BSRAM 轮转行缓存（`linebuf_3x3` 将原 3×3 模块从 3 BSRAM 压至 1 BSRAM）与共用 `10ms` 分频器 `dual_key_ctrl`，在不更换 Tang Nano 4K（4608 LUT / 10 BSRAM）的前提下腾出片上存储与逻辑空间，实现 **Stage-1 前置 3×3 滤波（`P0~P3`：Bypass / Gauss / 13-CAS 精确中值 / 灰度腐蚀）→ Stage-2 全功能处理（`01~11`，支持 `P2+07` 去噪边缘、`P3+08` 形态学开运算）**、双 BSRAM 低毛刺直方图均衡（`hist_eq`）、OSD 左边界钳位修复与 **`PIXCLK` 60.971 MHz（满足 ≥55 MHz DVP 实测速率）全时钟 0 违例收敛**。
 
 ![Tang Nano 4K v3 Hardware Showcase](./docs/figs/v3_hardware_showcase.jpg)
 
@@ -143,13 +143,13 @@ python prj/m3_live/host/uart_curve.py COM7
 - [prj/m3_camera/src/](./prj/m3_camera/src/)：全部自研 RTL（`top_m3.v`、`cam/`、`proc/`）与官方 IP。
 - [sim/](./sim/)：Icarus Verilog 测试平台、Python 位精确 Golden Model、主机解析单测与可视化输出。
 - [bench/](./bench/)：640×480 软件基线测试脚本与实测报告。
-- [report/](./report/)：技术文档与 [项目复盘与简历_企业版.md](./report/%E9%A1%B9%E7%9B%AE%E5%A4%8D%E7%9B%98%E4%B8%8E%E7%AE%80%E5%8E%86_%E4%BC%81%E4%B8%9A%E7%89%88.md)。
+- [report/](./report/)：技术文档三件套（Markdown 源件 / Word / PDF 终稿）。
 - [docs/figs/](./docs/figs/)：`v3` 实机上板 HDMI 屏摄四宫格与 RTL 位精确级联仿真对比图。
-- [提交件/](./%E6%8F%90%E4%BA%A4%E4%BB%B6/)：竞赛原始提交成品归档（保持 `v1.0-b68-competition` 口径不动，本地留档不入库）。
+- `提交件/`：竞赛原始提交成品归档（保持 `v1.0-b68-competition` 口径不动，本地留档不入库）。
 
 ---
 
 ## 7. 已知边界与验证状态
-- **上板验证口径**：对 `win3x3` / `stage1_filter` / `hist_eq` 实施深流水重构并将 `PIXCLK` 约束由 `24 ns` 收紧至 `18.0 ns` 后，当前码流 [m3_live.fs](./prj/m3_live/impl/pnr/m3_live.fs)（MD5 `e27d9334447b3d5699ec7ffab1110e5c`）已完成 **19/19 `pytest` 回归** 与 **60.971 MHz Fmax / 0 违例** STA 签收；上板实拍已全部通过 `00~11`、`13~15`（原 `05` 档轮廓白噪环已消除）、`P0~P3`、`P2+07` / `P3+08` 级联、冻结/分屏、左界黑边与 `KEY1` ≥2.4s 软复位，并完成 `embFlash Erase, Program, Verify` 固化及断电 ≥5 s 上电自启动验收。`v3` UART 扩展帧编解码与 5 子图解析已通过仿真和主机单测验证；因当前 Pin 48 串口排针未焊接、手按接触易断触，未将含物理断触的调试抓包入库，连续 `115200` 无丢包基线以仓内 [uart_b66_clean_54s.csv](./prj/m3_live/evidence/uart_b66_clean_54s.csv) 为准（焊牢排针后可用 [uart_curve.py](./prj/m3_live/host/uart_curve.py) 随时补录 `v3` 长时曲线）。
+- **上板验证口径**：对 `win3x3` / `stage1_filter` / `hist_eq` 实施深流水重构并将 `PIXCLK` 约束由 `24 ns` 收紧至 `18.0 ns` 后，当前码流 `prj/m3_live/impl/pnr/m3_live.fs`（MD5 `e27d9334447b3d5699ec7ffab1110e5c`，可通过 `gw_sh build.tcl` 复现生成）已完成 **19/19 `pytest` 回归** 与 **60.971 MHz Fmax / 0 违例** STA 签收；上板实拍已全部通过 `00~11`、`13~15`（原 `05` 档轮廓白噪环已消除）、`P0~P3`、`P2+07` / `P3+08` 级联、冻结/分屏、左界黑边与 `KEY1` ≥2.4s 软复位，并完成 `embFlash Erase, Program, Verify` 固化及断电 ≥5 s 上电自启动验收。`v3` UART 扩展帧编解码与 5 子图解析已通过仿真和主机单测验证；因当前 Pin 48 串口排针未焊接、手按接触易断触，未将含物理断触的调试抓包入库，连续 `115200` 无丢包基线以仓内 [uart_b66_clean_54s.csv](./prj/m3_live/evidence/uart_b66_clean_54s.csv) 为准（焊牢排针后可用 [uart_curve.py](./prj/m3_live/host/uart_curve.py) 随时补录 `v3` 长时曲线）。
 - **仍受器件余量限制**：CLS 已达 99%（2272/2304）、BSRAM 10/10，且无空闲 3.3V GPIO（Pin 13 为 1.8V Bank），故当前未在 Tang Nano 4K 上强行加 `uart_rx` 下行控制或真乒乓双缓冲。
 - **VFB 写侧无反压（Backpressure）**：已消除“静默丢失不可观测”的盲区（一旦 `O_vin0_fifo_full` 置高即通过 UART `fault[0]` 告警），但受限于厂商加密 VFB 接口本身无 `ready` 信号，若向 Tang Primer 20K / Zynq 迁移，建议升级为全 AXI4-Stream 级联流水线 + DDR3 真双缓冲。
